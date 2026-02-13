@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+
+  ticketsAssigned Ticket[] @relation("AssignedTickets")
+  ticketsCreated  Ticket[] @relation("CreatedTickets")
+}
+
+model Ticket {
+  id            Int      @id @default(autoincrement())
+  title         String
+  description   String
+  priority      String
+  category      String
+  status        Status   @default(OPEN)
+  attachment    String?
+  serviceCharge Float    @default(100)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  createdById   Int
+  assignedToId  Int?
+
+  createdBy  User  @relation("CreatedTickets", fields: [createdById], references: [id])
+  assignedTo User? @relation("AssignedTickets", fields: [assignedToId], references: [id])
+
+  timerStart DateTime?
+  timerEnd   DateTime?
+  signed     Boolean @default(false)
+  closedAt DateTime?
+  signedAt DateTime?
+
+}
+
+enum Role {
+  SUPERADMIN
+  MANAGER
+  TECHNICIAN
+  USER
+}
+
+enum Status {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+  URGENT
+}
