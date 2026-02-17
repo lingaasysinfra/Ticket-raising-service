@@ -31,7 +31,7 @@
 //   });
 
 import bcrypt from "bcrypt";
-import prisma from "./db.js";
+import prisma from "./prisma.js";
 
 async function main() {
   const hashedPassword = await bcrypt.hash("admin@123", 10);

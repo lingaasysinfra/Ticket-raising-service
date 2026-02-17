@@ -1,30 +1,30 @@
-import { createContext, useContext, useState } from "react";
-import api from "../services/api";
+import { createContext, useContext, useState, useEffect } from "react";
 
 const AuthContext = createContext();
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("user"))
-  );
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
 
-  const login = async (data) => {
-    const res = await api.post("/auth/login", data);
-    localStorage.setItem("token", res.data.token);
-    localStorage.setItem("user", JSON.stringify(res.data.user));
-    setUser(res.data.user);
-  };
+  useEffect(() => {
+    const role = localStorage.getItem("role");
+    const token = localStorage.getItem("token");
+
+    if (token && role) {
+      setUser({ role });
+    }
+  }, []);
 
   const logout = () => {
     localStorage.clear();
     setUser(null);
+    window.location.href = "/login";
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, setUser, logout }}>
       {children}
     </AuthContext.Provider>
   );
-};
+}
 
 export const useAuth = () => useContext(AuthContext);

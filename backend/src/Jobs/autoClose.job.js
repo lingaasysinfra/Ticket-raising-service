@@ -1,4 +1,4 @@
-import prisma from "../config/db.js";
+import prisma from "../config/prisma.js";
 
 export const autoCloseTickets = async () => {
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);

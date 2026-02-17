@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Layout from "../components/Layout";
 import api from "../services/api";
 
 export default function RaiseTicket() {
@@ -12,6 +13,7 @@ export default function RaiseTicket() {
     Object.keys(form).forEach((key) =>
       data.append(key, form[key])
     );
+
     if (file) data.append("attachment", file);
 
     await api.post("/tickets", data);
@@ -19,44 +21,66 @@ export default function RaiseTicket() {
   };
 
   return (
-    <form onSubmit={submit} className="p-6 space-y-4">
-      <h2 className="text-xl font-bold">Raise Ticket</h2>
-
-      <input
-        placeholder="Title"
-        className="border p-2 w-full"
-        onChange={(e) =>
-          setForm({ ...form, title: e.target.value })
-        }
-      />
-
-      <textarea
-        placeholder="Description"
-        className="border p-2 w-full"
-        onChange={(e) =>
-          setForm({ ...form, description: e.target.value })
-        }
-      />
-
-      <select
-        className="border p-2 w-full"
-        onChange={(e) =>
-          setForm({ ...form, priority: e.target.value })
-        }
+    <Layout title="Raise a Ticket">
+      <form
+        onSubmit={submit}
+        className="bg-white p-8 rounded-xl shadow-sm space-y-6 max-w-3xl"
       >
-        <option>Low</option>
-        <option>Medium</option>
-        <option>High</option>
-      </select>
 
-      <input
-        type="file"
-        onChange={(e) => setFile(e.target.files[0])}
-      />
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Issue Title
+          </label>
+          <input
+            className="w-full border rounded-lg p-3"
+            placeholder="Brief description of the issue"
+            onChange={(e) =>
+              setForm({ ...form, title: e.target.value })
+            }
+          />
+        </div>
 
-      <button className="bg-blue-600 text-white px-4 py-2 rounded">
-        Submit
-      </button>
-    </form>
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Detailed Description
+          </label>
+          <textarea
+            className="w-full border rounded-lg p-3 h-32"
+            placeholder="Describe the issue in detail"
+            onChange={(e) =>
+              setForm({ ...form, description: e.target.value })
+            }
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Priority
+          </label>
+          <select
+            className="w-full border rounded-lg p-3"
+            onChange={(e) =>
+              setForm({ ...form, priority: e.target.value })
+            }
+          >
+            <option>Low</option>
+            <option>Medium</option>
+            <option>High</option>
+          </select>
+        </div>
+
+        <div>
+          <input
+            type="file"
+            onChange={(e) => setFile(e.target.files[0])}
+          />
+        </div>
+
+        <button className="w-full bg-orange-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition">
+          Raise Ticket
+        </button>
+
+      </form>
+    </Layout>
   );
 }

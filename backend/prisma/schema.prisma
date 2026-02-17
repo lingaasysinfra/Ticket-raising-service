@@ -56,6 +56,6 @@ enum Role {
 enum Status {
   OPEN
   IN_PROGRESS
+  COMPLETED
   CLOSED
-  URGENT
 }

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import RaiseTicket from "./pages/RaiseTicket";
 import Tickets from "./pages/Tickets";
@@ -14,6 +15,8 @@ export default function App() {
 
           {/* Public */}
           <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="*" element={<Navigate to="/login" />} />
 
           {/* Protected */}
           <Route
@@ -44,7 +47,7 @@ export default function App() {
           />
 
           {/* Default */}
-          <Route path="*" element={<Navigate to="/login" />} />
+          <Route path="/" element={<Navigate to="/login" />} />
 
         </Routes>
       </BrowserRouter>

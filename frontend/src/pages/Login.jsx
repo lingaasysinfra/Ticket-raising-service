@@ -2,13 +2,19 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 
-function Login() {
+export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
     e.preventDefault();
+
+    if (!email || !password) {
+      alert("Email and password required");
+      return;
+    }
 
     try {
       const res = await API.post("/auth/login", {
@@ -16,59 +22,55 @@ function Login() {
         password,
       });
 
+      // save auth
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("role", res.data.user.role);
 
-      // alert("Login Successful");
+      alert("Login Successful ");
 
-      // ✅ Correct SPA navigation
       navigate("/dashboard");
 
-    } catch (error) {
-      alert(error.response?.data?.message || "Login Failed");
+    } catch (err) {
+      alert(err.response?.data?.message || "Invalid credentials");
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="w-full max-w-md bg-white shadow-lg rounded-xl p-8">
-        <h1 className="text-2xl font-bold text-center mb-2">
-          Lingaasys
+    <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="w-full max-w-md bg-slate-900 text-white rounded-xl shadow-lg p-8">
+
+        <h1 className="text-2xl font-bold text-center">
+          <span className="text-orange-500">L</span>ingaasys
         </h1>
-        <p className="text-center text-gray-500 mb-6">
+
+        <p className="text-center text-gray-400 mb-6">
           IT Service Desk
         </p>
 
         <h2 className="text-lg font-semibold mb-4">Sign In</h2>
 
         <form onSubmit={handleLogin}>
-          <div className="mb-4">
-            <label className="block text-sm mb-1">Email</label>
-            <input
-              type="email"
-              placeholder="you@lingaasys.com"
-              className="w-full border rounded-lg px-3 py-2"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+          <label>Email</label>
+          <input
+            type="email"
+            placeholder="Enter email"
+            className="w-full p-3 rounded text-black mb-4"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
 
-          <div className="mb-6">
-            <label className="block text-sm mb-1">Password</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              className="w-full border rounded-lg px-3 py-2"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+          <label>Password</label>
+          <input
+            type="password"
+            placeholder="Enter password"
+            className="w-full p-3 rounded text-black mb-6"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
 
           <button
             type="submit"
-            className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700"
+            className="w-full bg-orange-500 py-3 rounded font-semibold hover:bg-orange-600"
           >
             Sign In
           </button>
@@ -76,17 +78,12 @@ function Login() {
 
         <p className="text-center text-sm mt-4">
           Don't have an account?{" "}
-          <Link to="/signup" className="text-blue-600 hover:underline">
+          <Link to="/signup" className="text-blue-400">
             Create one
           </Link>
         </p>
 
-        {/* <p className="text-center text-sm mt-4 text-gray-500">
-          Superadmin: superadmin@lingaasys.com / admin@123
-        </p> */}
       </div>
     </div>
   );
 }
-
-export default Login;

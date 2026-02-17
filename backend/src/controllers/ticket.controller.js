@@ -1,6 +1,5 @@
-import prisma from "../config/db.js";
+import prisma from "../config/prisma.js";
 import { sendEmail } from "../services/email.service.js";
-// import prisma from "../config/prisma.js";
 import { generateInvoice } from "../utils/invoiceGenerator.js";
 
 export const raiseTicket = async (req, res) => {

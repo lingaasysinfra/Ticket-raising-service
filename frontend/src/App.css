@@ -1,43 +1,72 @@
-/* .App {
-  text-align: center;
-}
-
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
-}
-
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
+/* Page background */
+.auth-wrapper {
+  height: 100vh;
+  background: #f3f4f6;
   display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  font-size: calc(10px + 2vmin);
+  align-items: center;
+}
+
+/* Card */
+.auth-card {
+  width: 400px;
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+}
+
+/* Logo */
+.logo {
+  text-align: center;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.logo-orange {
+  color: #ff6a00;
+}
+
+.subtitle {
+  text-align: center;
+  color: #6b7280;
+  margin-bottom: 25px;
+}
+
+/* LABELS (this fixes your issue) */
+.auth-card label {
+  display: block;
+  margin-top: 15px;
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: #111827;   /* DARK TEXT ✅ */
+}
+
+/* Inputs */
+.auth-card input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 14px;
+  color: #111827;  /* typing visible ✅ */
+  background: #fff;
+}
+
+/* Button */
+.auth-btn {
+  width: 100%;
+  margin-top: 25px;
+  padding: 12px;
+  background: #ff6a00;
+  border: none;
   color: white;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.App-link {
-  color: #61dafb;
-}
-
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-} */
-
-body {
-  margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
+.bottom-text {
+  text-align: center;
+  margin-top: 15px;
 }
