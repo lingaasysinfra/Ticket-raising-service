@@ -1,25 +1,50 @@
-import Sidebar from "./Sidebar";
-import Navbar from "./Navbar";
+// src/components/Layout.jsx
+import { Link, useLocation } from "react-router-dom";
 
-export default function Layout({ children, title }) {
+export default function Layout({ children }) {
+  const location = useLocation();
+
+  const menu = [
+    { name: "Dashboard", path: "/dashboard" },
+    { name: "Raise Ticket", path: "/raise-ticket" },
+    { name: "All Tickets", path: "/tickets" },
+    { name: "Team", path: "/team" },
+    { name: "Invoices", path: "/invoices" },
+    { name: "Settings", path: "/settings" },
+  ];
+
   return (
-    <div className="flex h-screen bg-[#f4f6f9]">
-
+    <div className="flex h-screen bg-gray-100">
       {/* Sidebar */}
-      <Sidebar />
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-
-        {/* Top Navbar */}
-        <Navbar title={title} />
-
-        {/* Page Content */}
-        <div className="flex-1 p-8 overflow-y-auto">
-          {children}
+      <aside className="w-64 bg-gradient-to-b from-slate-900 to-slate-800 text-white flex flex-col">
+        <div className="p-6 border-b border-slate-700">
+          <h1 className="text-xl font-bold">
+            <span className="text-orange-500">L</span>ingaasys
+          </h1>
+          <p className="text-sm text-gray-400">IT Service Desk</p>
         </div>
 
-      </div>
+        <nav className="flex-1 p-4 space-y-2">
+          {menu.map((item) => (
+            <Link
+              key={item.path}
+              to={item.path}
+              className={`block px-4 py-3 rounded-lg transition ${
+                location.pathname === item.path
+                  ? "bg-blue-600"
+                  : "hover:bg-slate-700"
+              }`}
+            >
+              {item.name}
+            </Link>
+          ))}
+        </nav>
+      </aside>
+
+      {/* Page Content */}
+      <main className="flex-1 p-10 overflow-y-auto">
+        {children}
+      </main>
     </div>
   );
 }

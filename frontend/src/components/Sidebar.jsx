@@ -1,66 +1,111 @@
-import { Link, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Plus,
+  Ticket,
+  Users,
+  FileText,
+  Settings,
+  LogOut,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Sidebar() {
-  const { logout, user } = useAuth();
-  const location = useLocation();
+  const { user } = useAuth();
 
-  const menu = [
-    { name: "Dashboard", path: "/dashboard" },
-    { name: "Raise Ticket", path: "/raise-ticket" },
-    { name: "All Tickets", path: "/tickets" },
-    { name: "Team", path: "/team" },
-    { name: "Invoices", path: "/invoices" },
-    { name: "Settings", path: "/settings" },
+  // Build menu based on role
+  const role = user?.role || localStorage.getItem("role") || "USER";
+
+  let menu = [
+    { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+    { name: "Raise Ticket", path: "/raise-ticket", icon: Plus },
   ];
 
+  // Invoices available to all logged in users
+  menu.push({ name: "Invoices", path: "/invoices", icon: FileText });
+
+  // Team and All Tickets only for engineers/managers/superadmin
+  if (role === "SUPERADMIN" || role === "MANAGER" || role === "SUPPORT_ENGINEER" || role === "NETWORK_ENGINEER") {
+    menu.splice(2, 0, { name: "All Tickets", path: "/tickets", icon: Ticket });
+    menu.splice(3, 0, { name: "Team", path: "/team", icon: Users });
+  }
+
+  // Settings only for superadmin
+  if (role === "SUPERADMIN") {
+    menu.push({ name: "Settings", path: "/settings", icon: Settings });
+  }
+
   return (
-    <div className="w-64 bg-gradient-to-b from-[#0f172a] to-[#1e293b] text-white p-6 flex flex-col justify-between">
-
-      {/* Top Section */}
-      <div>
-        <h1 className="text-xl font-bold mb-10">
+    <div className="w-64 h-screen bg-[#0f172a] text-white flex flex-col">
+      {/* Logo */}
+      <div className="p-6 border-b border-slate-700">
+        <h1 className="text-xl font-bold">
           <span className="text-orange-500">L</span>ingaasys
-          <p className="text-xs text-gray-400 mt-1">
-            IT Service Desk
-          </p>
         </h1>
-
-        <nav className="space-y-3">
-          {menu.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`block px-4 py-2 rounded-lg transition ${
-                location.pathname === item.path
-                  ? "bg-orange-600 text-white font-semibold"
-                  : "hover:bg-slate-700"
-              }`}
-            >
-              {item.name}
-            </Link>
-          ))}
-        </nav>
+        <p className="text-sm text-gray-400">IT Service Desk</p>
       </div>
 
-      {/* Bottom Section */}
-      <div className="border-t border-gray-700 pt-4">
-        <div className="mb-3">
-          <p className="text-sm font-semibold">
-            {user?.role || "Super Admin"}
-          </p>
-          <p className="text-xs text-gray-400">
-            {user?.email}
-          </p>
+      {/* Menu */}
+      <nav className="flex-1 p-4 space-y-2">
+        {menu.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <NavLink
+              key={item.name}
+              to={item.path}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-4 py-3 rounded-lg transition ${
+                  isActive
+                    ? "bg-blue-500 text-white"
+                    : "text-gray-300 hover:bg-slate-800"
+                }`
+              }
+            >
+              <Icon size={18} />
+              {item.name}
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      {/* User / Logout */}
+      <div className="p-4 border-t border-slate-700">
+        <UserRow />
+      </div>
+    </div>
+  );
+}
+
+function UserRow() {
+  const { logout } = useAuth();
+
+  // Read from localStorage
+  const storedName = localStorage.getItem("name") || "User";
+  const storedRole = localStorage.getItem("role") || "USER";
+
+  const roleLabel = storedRole.charAt(0).toUpperCase() + storedRole.slice(1);
+
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold">
+          {storedName.charAt(0).toUpperCase() || "U"}
         </div>
 
-        <button
-          onClick={logout}
-          className="text-orange-400 hover:text-orange-500 text-sm"
-        >
-          Logout
-        </button>
+        <div>
+          <div className="text-sm font-medium">{storedName.toUpperCase()}</div>
+          <div className="text-xs text-gray-400">{roleLabel}</div>
+        </div>
       </div>
+
+      <button
+        onClick={logout}
+        title="Logout"
+        className="p-2 rounded hover:bg-slate-800 transition"
+      >
+        <LogOut size={18} />
+      </button>
     </div>
   );
 }

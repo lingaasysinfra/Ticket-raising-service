@@ -13,10 +13,13 @@ model User {
   email     String   @unique
   password  String
   role      Role
+  designation String?
+  passwordNeverChanged Boolean @default(true)
   createdAt DateTime @default(now())
 
   ticketsAssigned Ticket[] @relation("AssignedTickets")
   ticketsCreated  Ticket[] @relation("CreatedTickets")
+  notifications Notification[]
 }
 
 model Ticket {
@@ -43,13 +46,40 @@ model Ticket {
   signed     Boolean @default(false)
   closedAt DateTime?
   signedAt DateTime?
+  
+  invoices  Invoice[]
+}
 
+model Invoice {
+  id            Int      @id @default(autoincrement())
+  ticketId      Int
+  baseCharge    Float    @default(100)
+  extraCharge   Float    @default(0)
+  totalCharge   Float
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  type      String   @default("info")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 enum Role {
   SUPERADMIN
   MANAGER
-  TECHNICIAN
+  SUPPORT_ENGINEER
+  NETWORK_ENGINEER
   USER
 }
 

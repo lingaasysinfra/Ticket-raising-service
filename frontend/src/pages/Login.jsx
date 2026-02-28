@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
+import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { setUser } = useAuth();
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -16,22 +18,44 @@ export default function Login() {
       return;
     }
 
+    setLoading(true);
     try {
       const res = await API.post("/auth/login", {
         email,
         password,
       });
 
-      // save auth
+      // save auth to localStorage
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("role", res.data.user.role);
+      localStorage.setItem("name", res.data.user.username);
+      localStorage.setItem("email", res.data.user.email);
+      localStorage.setItem("id", res.data.user.id);
+      localStorage.setItem("passwordNeverChanged", res.data.user.passwordNeverChanged);
 
-      alert("Login Successful ");
+      // Update Auth Context with user data
+      setUser({
+        id: res.data.user.id,
+        email: res.data.user.email,
+        username: res.data.user.username,
+        role: res.data.user.role,
+        passwordNeverChanged: res.data.user.passwordNeverChanged,
+      });
 
-      navigate("/dashboard");
+      console.log("✅ Login successful:", res.data.user);
+
+      // Redirect to change password if first login
+      if (res.data.user.passwordNeverChanged) {
+        navigate("/change-password", { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
 
     } catch (err) {
+      console.error("❌ Login error:", err);
       alert(err.response?.data?.message || "Invalid credentials");
+    } finally {
+      setLoading(false);
     }
   };
 

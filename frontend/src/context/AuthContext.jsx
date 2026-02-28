@@ -8,9 +8,19 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const role = localStorage.getItem("role");
     const token = localStorage.getItem("token");
+    const id = localStorage.getItem("id");
+    const email = localStorage.getItem("email");
+    const username = localStorage.getItem("name");
+    const passwordNeverChanged = localStorage.getItem("passwordNeverChanged") === "true";
 
     if (token && role) {
-      setUser({ role });
+      setUser({
+        id: id ? parseInt(id) : null,
+        email,
+        username,
+        role,
+        passwordNeverChanged,
+      });
     }
   }, []);
 

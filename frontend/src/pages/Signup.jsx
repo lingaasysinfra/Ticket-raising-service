@@ -17,14 +17,21 @@ export default function Signup() {
     return;
   }
 
-  await API.post("/auth/signup", {
-    email,
-    password,
-  });
+  try {
+    const username = email.split("@")[0]; // Extract username from email
+    const res = await API.post("/auth/signup", {
+      email,
+      username,
+      password,
+    });
 
-  alert("User created successfully");
-
-  navigate("/login");
+    console.log("✅ Signup successful:", res.data);
+    alert("User created successfully");
+    navigate("/login");
+  } catch (err) {
+    console.error("❌ Signup error:", err);
+    alert(err.response?.data?.message || "Signup failed");
+  }
 };
 
   return (
