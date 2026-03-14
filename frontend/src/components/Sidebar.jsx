@@ -9,6 +9,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import logo from "../assets/lingaasys-logo.png";
 
 export default function Sidebar() {
   const { user } = useAuth();
@@ -39,10 +40,10 @@ export default function Sidebar() {
     <div className="w-64 h-screen bg-[#0f172a] text-white flex flex-col">
       {/* Logo */}
       <div className="p-6 border-b border-slate-700">
-        <h1 className="text-xl font-bold">
-          <span className="text-orange-500">L</span>ingaasys
-        </h1>
-        <p className="text-sm text-gray-400">IT Service Desk</p>
+        <div className="flex justify-center mb-1">
+          <img src={logo} alt="Lingaasys" className="h-10 w-auto object-contain" />
+        </div>
+        <p className="text-sm text-gray-300 text-center mt-1">IT Service Desk</p>
       </div>
 
       {/* Menu */}

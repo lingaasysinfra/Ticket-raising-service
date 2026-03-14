@@ -1,20 +1,24 @@
 import { useState, useEffect } from "react";
-import { X, Send } from "lucide-react";
+import { X, Send, Check } from "lucide-react";
 import API from "../services/api";
 
-export default function AssignTicketModal({ isOpen, onClose, onAssign }) {
+export default function AssignTicketModal({ isOpen, onClose, onAssign, initialTicket }) {
   const [tickets, setTickets] = useState([]);
   const [team, setTeam] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState("");
   const [selectedEngineer, setSelectedEngineer] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       fetchTickets();
       fetchTeam();
+      if (initialTicket) {
+        setSelectedTicket(String(initialTicket));
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialTicket]);
 
   const fetchTickets = async () => {
     try {
@@ -45,23 +49,36 @@ export default function AssignTicketModal({ isOpen, onClose, onAssign }) {
       return;
     }
 
+    // Optimistic update - close immediately
+    setShowSuccess(true);
     setLoading(true);
+    onAssign(); // Refresh parent data immediately
+    
+    // Reset modal state for next use
+    const ticketId = selectedTicket;
+    const engineerId = selectedEngineer;
+    setSelectedTicket("");
+    setSelectedEngineer("");
+    
+    // Close modal after showing success
+    setTimeout(() => {
+      onClose();
+      setShowSuccess(false);
+    }, 500);
+
+    // Send API request in background
     try {
       const token = localStorage.getItem("token");
       await API.post(
         "/tickets/assign",
-        { ticketId: Number(selectedTicket), assignedToId: Number(selectedEngineer) },
+        { ticketId: Number(ticketId), assignedToId: Number(engineerId) },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-
-      alert("Ticket assigned successfully!");
-      setSelectedTicket("");
-      setSelectedEngineer("");
-      onAssign();
-      onClose();
+      console.log(" Ticket assigned successfully in background");
     } catch (err) {
       console.error("Failed to assign ticket:", err);
-      alert(err.response?.data?.message || "Failed to assign ticket");
+      // Re-fetch to sync if assignment failed
+      setTimeout(() => onAssign(), 1000);
     } finally {
       setLoading(false);
     }
@@ -86,7 +103,8 @@ export default function AssignTicketModal({ isOpen, onClose, onAssign }) {
             <select
               value={selectedTicket}
               onChange={(e) => setSelectedTicket(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              disabled={!!initialTicket || loading}
+              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:bg-gray-100"
             >
               <option value="">Choose a ticket...</option>
               {tickets.map((t) => (
@@ -104,7 +122,8 @@ export default function AssignTicketModal({ isOpen, onClose, onAssign }) {
             <select
               value={selectedEngineer}
               onChange={(e) => setSelectedEngineer(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              disabled={loading}
+              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:bg-gray-100"
             >
               <option value="">Choose an engineer...</option>
               {team.map((u) => (
@@ -121,14 +140,28 @@ export default function AssignTicketModal({ isOpen, onClose, onAssign }) {
           <button
             onClick={handleAssign}
             disabled={loading || !selectedTicket || !selectedEngineer}
-            className="flex-1 bg-orange-600 text-white py-2 rounded-lg hover:bg-orange-700 disabled:opacity-50 font-medium flex items-center justify-center gap-2"
+            className={`flex-1 py-2 rounded-lg disabled:opacity-50 font-medium flex items-center justify-center gap-2 transition ${
+              showSuccess
+                ? "bg-green-600 text-white hover:bg-green-700"
+                : "bg-orange-600 text-white hover:bg-orange-700"
+            }`}
           >
-            <Send size={18} />
-            {loading ? "Assigning..." : "Assign Ticket"}
+            {showSuccess ? (
+              <>
+                <Check size={18} />
+                Assigned!
+              </>
+            ) : (
+              <>
+                <Send size={18} />
+                {loading ? "Assigning..." : "Assign Ticket"}
+              </>
+            )}
           </button>
           <button
             onClick={onClose}
-            className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 font-medium"
+            disabled={loading}
+            className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 font-medium transition disabled:opacity-50"
           >
             Cancel
           </button>

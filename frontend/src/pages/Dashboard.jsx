@@ -104,7 +104,7 @@ export default function Dashboard() {
 
       <div className="mb-8 flex items-start justify-between">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate("/raise-ticket")} className="bg-blue-600 text-white px-4 py-2 rounded-lg">+ Raise New Ticket</button>
+          <button onClick={() => navigate("/raise-ticket")} className="bg-gradient-to-br from-blue-500 to-blue-600 text-white px-6 py-3 rounded-lg inline-flex items-center gap-3"> <Plus /> Raise New Ticket</button>
           {canAssign && (
             <button onClick={() => setShowAssignModal(true)} className="bg-gradient-to-br from-orange-500 to-orange-600 text-white px-6 py-3 rounded-lg inline-flex items-center gap-3">
               <Plus /> Assign Ticket

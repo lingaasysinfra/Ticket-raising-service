@@ -17,7 +17,7 @@ export const getInvoices = async (req, res) => {
     });
     res.json(invoices);
   } catch (err) {
-    console.error("❌ Error fetching invoices:", err);
+    console.error(" Error fetching invoices:", err);
     res.status(500).json({ message: "Failed to fetch invoices" });
   }
 };
@@ -45,7 +45,7 @@ export const getInvoiceById = async (req, res) => {
 
     res.json(invoice);
   } catch (err) {
-    console.error("❌ Error fetching invoice:", err);
+    console.error(" Error fetching invoice:", err);
     res.status(500).json({ message: "Failed to fetch invoice" });
   }
 };
@@ -90,11 +90,11 @@ export const createInvoice = async (req, res) => {
       },
     });
 
-    console.log(`✅ Invoice created for Ticket #${ticketId}`);
+    console.log(` Invoice created for Ticket #${ticketId}`);
 
     res.status(201).json(invoice);
   } catch (err) {
-    console.error("❌ Error creating invoice:", err);
+    console.error(" Error creating invoice:", err);
     res.status(500).json({ message: "Failed to create invoice: " + err.message });
   }
 };
@@ -132,11 +132,11 @@ export const updateInvoice = async (req, res) => {
       },
     });
 
-    console.log(`✅ Invoice #${id} updated: Extra charge ₹${extra}`);
+    console.log(` Invoice #${id} updated: Extra charge ₹${extra}`);
 
     res.json(updatedInvoice);
   } catch (err) {
-    console.error("❌ Error updating invoice:", err);
+    console.error(" Error updating invoice:", err);
     res.status(500).json({ message: "Failed to update invoice: " + err.message });
   }
 };
@@ -155,7 +155,7 @@ export const getInvoicesByTicket = async (req, res) => {
 
     res.json(invoices);
   } catch (err) {
-    console.error("❌ Error fetching invoices:", err);
+    console.error(" Error fetching invoices:", err);
     res.status(500).json({ message: "Failed to fetch invoices" });
   }
 };

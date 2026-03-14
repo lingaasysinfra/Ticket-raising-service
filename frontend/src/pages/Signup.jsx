@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
+import logo from "../assets/lingaasys-logo.png";
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -25,11 +26,11 @@ export default function Signup() {
       password,
     });
 
-    console.log("✅ Signup successful:", res.data);
+    console.log(" Signup successful:", res.data);
     alert("User created successfully");
     navigate("/login");
   } catch (err) {
-    console.error("❌ Signup error:", err);
+    console.error(" Signup error:", err);
     alert(err.response?.data?.message || "Signup failed");
   }
 };
@@ -38,9 +39,9 @@ export default function Signup() {
     <div className="min-h-screen flex items-center justify-center bg-white">
       <div className="w-full max-w-md bg-slate-900 text-white rounded-xl shadow-lg p-8">
 
-        <h1 className="text-2xl font-bold text-center">
-          <span className="text-orange-500">L</span>ingaasys
-        </h1>
+        <div className="flex justify-center mb-1">
+          <img src={logo} alt="Lingaasys" className="h-10 w-auto object-contain" />
+        </div>
 
         <p className="text-center text-gray-400 mb-6">
           IT Service Desk

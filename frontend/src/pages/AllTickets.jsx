@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import MainLayout from "../Layout/MainLayout";
 import api from "../services/api";
 
 export default function AllTickets() {
+  const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
 
   // Fetch tickets from backend
@@ -74,28 +76,45 @@ export default function AllTickets() {
               </tr>
             ) : (
               tickets.map((ticket) => (
-                <tr key={ticket.id} className="border-t">
-                  <td className="p-4 text-blue-600">
-                    {ticket.ticketId || `TKT-${ticket.id}`}
+                <tr
+                  key={ticket.id}
+                  className="border-t hover:bg-blue-50 transition cursor-pointer user-select-none"
+                  onClick={() => {
+                    console.log(`Clicking ticket ${ticket.id}, navigating to /tickets/${ticket.id}`);
+                    navigate(`/tickets/${ticket.id}`);
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <td className="p-4 text-blue-600 font-mono font-semibold">
+                    {`TKT-${String(ticket.id).padStart(3, "0")}`}
                   </td>
 
-                  <td>{ticket.title}</td>
-
-                  <td className="text-gray-600">
-                    {ticket.raisedBy?.name || "User"}
+                  <td className="p-4 font-medium text-gray-800">
+                    {ticket.title}
                   </td>
 
-                  <td className="text-orange-500">
+                  <td className="p-4 text-gray-600">
+                    {ticket.createdBy?.username || "User"}
+                  </td>
+
+                  <td className="p-4 text-orange-500 font-medium">
                     {ticket.priority}
                   </td>
 
-                  <td>
-                    <span className="bg-blue-100 text-blue-600 px-3 py-1 rounded-full text-sm">
-                      • {ticket.status}
+                  <td className="p-4">
+                    <span 
+                      className={`px-3 py-1 rounded-full text-sm font-medium inline-block ${
+                        ticket.status === "OPEN" ? "bg-blue-100 text-blue-600" :
+                        ticket.status === "IN_PROGRESS" ? "bg-yellow-100 text-yellow-600" :
+                        ticket.status === "COMPLETED" ? "bg-green-100 text-green-600" :
+                        "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {ticket.status}
                     </span>
                   </td>
 
-                  <td className="text-gray-500">
+                  <td className="p-4 text-gray-500">
                     {new Date(ticket.createdAt).toLocaleDateString()}
                   </td>
                 </tr>

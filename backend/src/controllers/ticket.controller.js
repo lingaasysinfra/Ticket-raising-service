@@ -28,7 +28,7 @@ export const raiseTicket = async (req, res) => {
       },
     });
 
-    console.log(`✅ Ticket created: ${ticket.title} (ID: ${ticket.id})`);
+    console.log(` Ticket created: ${ticket.title} (ID: ${ticket.id})`);
 
     // Notify team head (SUPERADMIN or MANAGER)
     const managers = await prisma.user.findMany({
@@ -59,7 +59,7 @@ export const raiseTicket = async (req, res) => {
 
     res.status(201).json(ticket);
   } catch (err) {
-    console.error("❌ Error raising ticket:", err);
+    console.error(" Error raising ticket:", err);
     res.status(500).json({ message: "Failed to raise ticket: " + err.message });
   }
 };
@@ -85,7 +85,7 @@ export const assignTicket = async (req, res) => {
       },
     });
 
-    console.log(`✅ Ticket #${ticket.id} assigned to user ${assignedToId}`);
+    console.log(` Ticket #${ticket.id} assigned to user ${assignedToId}`);
 
     // Notify assigned engineer
     try {
@@ -111,7 +111,7 @@ export const assignTicket = async (req, res) => {
 
     res.json(ticket);
   } catch (err) {
-    console.error("❌ Error assigning ticket:", err);
+    console.error(" Error assigning ticket:", err);
     res.status(500).json({ message: "Failed to assign ticket: " + err.message });
   }
 };
@@ -138,32 +138,33 @@ export const claimTicket = async (req, res) => {
       },
     });
 
-    console.log(`✅ Ticket #${ticket.id} claimed by user ${userId}`);
+    console.log(` Ticket #${ticket.id} claimed by user ${userId}`);
 
     res.json(ticket);
   } catch (err) {
-    console.error("❌ Error claiming ticket:", err);
+    console.error(" Error claiming ticket:", err);
     res.status(500).json({ message: "Failed to claim ticket: " + err.message });
   }
 };
 
-/* ================= START TIMER ================= */
+/* ================= START/RESUME TIMER ================= */
 export const startTimer = async (req, res) => {
   try {
     const ticketId = Number(req.params.id);
     const userId = req.user.id;
 
-    // Verify ticket is assigned to this user
-    const ticket = await prisma.ticket.findUnique({
-      where: { id: ticketId },
-    });
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
 
     if (!ticket) {
       return res.status(404).json({ message: "Ticket not found" });
     }
-
     if (ticket.assignedToId !== userId) {
       return res.status(403).json({ message: "Not authorized to start this ticket" });
+    }
+
+    // if timer already running, just return the existing record
+    if (ticket.timerStart) {
+      return res.json(ticket);
     }
 
     const updatedTicket = await prisma.ticket.update({
@@ -174,46 +175,80 @@ export const startTimer = async (req, res) => {
       },
     });
 
-    console.log(`✅ Timer started for Ticket #${ticketId}`);
-
+    console.log(` Timer started/resumed for Ticket #${ticketId}`);
     res.json(updatedTicket);
   } catch (err) {
-    console.error("❌ Error starting timer:", err);
+    console.error(" Error starting timer:", err);
     res.status(500).json({ message: "Failed to start timer: " + err.message });
   }
 };
 
-/* ================= STOP TIMER ================= */
+/* ================= PAUSE TIMER ================= */
+export const pauseTimer = async (req, res) => {
+  try {
+    const ticketId = Number(req.params.id);
+    const userId = req.user.id;
+
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+    if (ticket.assignedToId !== userId) {
+      return res.status(403).json({ message: "Not authorized to pause this ticket" });
+    }
+    if (!ticket.timerStart) {
+      return res.status(400).json({ message: "Timer is not running" });
+    }
+
+    const now = new Date();
+    const elapsedMinutes = (now - new Date(ticket.timerStart)) / (1000 * 60);
+
+    const updatedTicket = await prisma.ticket.update({
+      where: { id: ticketId },
+      data: {
+        accumulatedTime: { increment: elapsedMinutes },
+        timerStart: null,
+      },
+    });
+
+    console.log(` Timer paused for Ticket #${ticketId}, added ${elapsedMinutes.toFixed(2)} min`);
+    res.json(updatedTicket);
+  } catch (err) {
+    console.error(" Error pausing timer:", err);
+    res.status(500).json({ message: "Failed to pause timer: " + err.message });
+  }
+};
+
+/* ================= STOP TIMER (COMPLETE) ================= */
 export const stopTimer = async (req, res) => {
   try {
     const ticketId = Number(req.params.id);
     const userId = req.user.id;
 
-    const ticket = await prisma.ticket.findUnique({
-      where: { id: ticketId },
-    });
-
-    if (!ticket) {
-      return res.status(404).json({ message: "Ticket not found" });
-    }
-
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket) return res.status(404).json({ message: "Ticket not found" });
     if (ticket.assignedToId !== userId) {
       return res.status(403).json({ message: "Not authorized to stop this ticket" });
+    }
+
+    const now = new Date();
+    let elapsedMinutes = 0;
+    if (ticket.timerStart) {
+      elapsedMinutes = (now - new Date(ticket.timerStart)) / (1000 * 60);
     }
 
     const updatedTicket = await prisma.ticket.update({
       where: { id: ticketId },
       data: {
-        timerEnd: new Date(),
+        accumulatedTime: { increment: elapsedMinutes },
+        timerEnd: now,
         status: "COMPLETED",
+        timerStart: null,
       },
     });
 
-    console.log(`✅ Timer stopped for Ticket #${ticketId}`);
-
+    console.log(` Timer stopped/completed for Ticket #${ticketId}, added ${elapsedMinutes.toFixed(2)} min`);
     res.json(updatedTicket);
   } catch (err) {
-    console.error("❌ Error stopping timer:", err);
+    console.error(" Error stopping timer:", err);
     res.status(500).json({ message: "Failed to stop timer: " + err.message });
   }
 };
@@ -242,7 +277,7 @@ export const signTicket = async (req, res) => {
       },
     });
 
-    console.log(`✅ Ticket #${ticketId} signed and closed`);
+    console.log(`Ticket #${ticketId} signed and closed`);
 
     // Generate Invoice
     try {
@@ -269,8 +304,32 @@ export const signTicket = async (req, res) => {
 
     res.json(updatedTicket);
   } catch (err) {
-    console.error("❌ Error signing ticket:", err);
+    console.error(" Error signing ticket:", err);
     res.status(500).json({ message: "Failed to sign ticket: " + err.message });
+  }
+};
+
+/* ================= GET TICKET BY ID ================= */
+export const getTicketById = async (req, res) => {
+  try {
+    const ticketId = Number(req.params.id);
+
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        createdBy: { select: { id: true, email: true, username: true } },
+        assignedTo: { select: { id: true, email: true, username: true } },
+      },
+    });
+
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found" });
+    }
+
+    res.json(ticket);
+  } catch (err) {
+    console.error(" Error fetching ticket:", err);
+    res.status(500).json({ message: "Failed to fetch ticket" });
   }
 };
 
@@ -287,7 +346,7 @@ export const getAllTickets = async (req, res) => {
 
     res.json(tickets);
   } catch (err) {
-    console.error("❌ Error fetching tickets:", err);
+    console.error(" Error fetching tickets:", err);
     res.status(500).json({ message: "Failed to fetch tickets" });
   }
 };
@@ -313,7 +372,7 @@ export const getTicketsByStatus = async (req, res) => {
 
     res.json(tickets);
   } catch (err) {
-    console.error("❌ Error fetching tickets by status:", err);
+    console.error(" Error fetching tickets by status:", err);
     res.status(500).json({ message: "Failed to fetch tickets" });
   }
 };
@@ -335,7 +394,7 @@ export const closeTicket = async (req, res) => {
       },
     });
 
-    console.log(`✅ Ticket #${ticketId} closed`);
+    console.log(`Ticket #${ticketId} closed`);
 
     try {
       // Generate Invoice PDF
@@ -361,7 +420,7 @@ export const closeTicket = async (req, res) => {
 
     res.json({ message: "Ticket closed successfully", ticket });
   } catch (err) {
-    console.error("❌ Error closing ticket:", err);
+    console.error(" Error closing ticket:", err);
     res.status(500).json({ message: "Failed to close ticket: " + err.message });
   }
 };

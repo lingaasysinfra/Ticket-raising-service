@@ -2,12 +2,12 @@
 import { useState } from "react";
 import MainLayout from "../Layout/MainLayout";
 import { useNavigate } from "react-router-dom";
-import api from "../services/api"; // ✅ API import
+import api from "../services/api"; //  API import
 
 export default function RaiseTicket() {
   const navigate = useNavigate();
 
-  // ✅ form state
+  //  form state
   const [formData, setFormData] = useState({
     title: "",
     category: "",
@@ -20,7 +20,7 @@ export default function RaiseTicket() {
   const [file, setFile] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // ✅ input change handler
+  //  input change handler
   const handleChange = (e) => {
     setFormData((prev) => ({
       ...prev,
@@ -28,7 +28,7 @@ export default function RaiseTicket() {
     }));
   };
 
-  // ✅ submit handler
+  //  submit handler
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -68,7 +68,7 @@ export default function RaiseTicket() {
         ? await api.post("/tickets/raise", payload, { headers })
         : await api.post("/tickets/raise", payload, { headers });
 
-      console.log("✅ Ticket Created Successfully", response?.data);
+      console.log(" Ticket Created Successfully", response?.data);
 
       // Redirect based on user role
       const userRole = localStorage.getItem("role");
@@ -78,7 +78,7 @@ export default function RaiseTicket() {
         navigate("/tickets");
       }
     } catch (err) {
-      console.error("❌ Error creating ticket:", err?.response || err);
+      console.error(" Error creating ticket:", err?.response || err);
       alert("Failed to create ticket");
     } finally {
       setIsSubmitting(false);

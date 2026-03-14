@@ -43,6 +43,7 @@ model Ticket {
 
   timerStart DateTime?
   timerEnd   DateTime?
+  accumulatedTime Float @default(0)  // total minutes across sessions
   signed     Boolean @default(false)
   closedAt DateTime?
   signedAt DateTime?

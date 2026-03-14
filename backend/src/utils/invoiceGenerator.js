@@ -39,7 +39,12 @@ export const generateInvoice = (ticket) => {
       doc.text(`Service Charge: ₹${ticket.serviceCharge}`);
       doc.moveDown();
 
-      if (ticket.timerStart && ticket.timerEnd) {
+      // if accumulatedTime is provided, use that value; otherwise
+      // fall back to difference between start and end timestamps
+      if (ticket.accumulatedTime && ticket.accumulatedTime > 0) {
+        doc.text(`Service Duration: ${ticket.accumulatedTime.toFixed(2)} minutes`);
+        doc.moveDown();
+      } else if (ticket.timerStart && ticket.timerEnd) {
         const duration =
           (new Date(ticket.timerEnd) - new Date(ticket.timerStart)) /
           (1000 * 60);

@@ -83,7 +83,16 @@ export default function Settings() {
       try {
         const token = localStorage.getItem("token");
         const username = formData.email.split("@")[0];
-        const payload = { username, email: formData.email, role: "SUPPORT_ENGINEER", designation: formData.designation };
+        // map designation to role so that managers can assign tickets
+        let role = "USER";
+        if (formData.designation === "IT Manager" || formData.designation === "IT Team Lead") {
+          role = "MANAGER";
+        } else if (formData.designation === "Support Engineer") {
+          role = "SUPPORT_ENGINEER";
+        } else if (formData.designation === "Trainee") {
+          role = "USER";
+        }
+        const payload = { username, email: formData.email, role, designation: formData.designation };
         
         // Create config with authorization header
         const config = {
@@ -97,7 +106,7 @@ export default function Settings() {
         const created = res.data.user;
         setTeamMembers((prev) => [...prev, { id: created.id, name: created.username, email: created.email, designation: created.designation || "" }]);
         await fetchTeam();
-        alert(`Member added successfully!\n\nUsername: ${created.username}\nTemporary Password: ${res.data.temporaryPassword}\n\nThey can now login and must change password on first login.`);
+        alert(`Member added successfully!\n\Email: ${created.email}\nTemporary Password: ${res.data.temporaryPassword}\n\nThey can now login and must change password on first login.`);
         setFormData({ name: "", designation: "", email: "" });
         setShowForm(false);
       } catch (err) {
@@ -147,8 +156,8 @@ export default function Settings() {
               Common Contact Number
             </h2>
             <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded">
-              <p className="text-gray-600 text-sm">Hardware Support Contact:</p>
-              <p className="text-3xl font-bold text-blue-600">+91-900208828</p>
+              {/* <p className="text-gray-600 text-sm">Hardware Support Contact:</p> */}
+              <p className="text-3xl font-bold text-blue-600">+91-9002088828</p>
             </div>
           </div>
 
@@ -198,14 +207,18 @@ export default function Settings() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Designation <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <select
                       name="designation"
                       value={formData.designation}
                       onChange={handleInputChange}
-                      placeholder="e.g., Hardware Lead, Field Engineer"
                       className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
+                    >
+                      <option value="">Select designation</option>
+                      <option>IT Manager</option>
+                      <option>IT Team Lead</option>
+                      <option>Support Engineer</option>
+                      <option>Trainee</option>
+                    </select>
                   </div>
 
                   <div>

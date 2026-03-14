@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import logo from "../assets/lingaasys-logo.png";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -42,7 +43,7 @@ export default function Login() {
         passwordNeverChanged: res.data.user.passwordNeverChanged,
       });
 
-      console.log("✅ Login successful:", res.data.user);
+      console.log(" Login successful:", res.data.user);
 
       // Redirect to change password if first login
       if (res.data.user.passwordNeverChanged) {
@@ -52,7 +53,7 @@ export default function Login() {
       }
 
     } catch (err) {
-      console.error("❌ Login error:", err);
+      console.error(" Login error:", err);
       alert(err.response?.data?.message || "Invalid credentials");
     } finally {
       setLoading(false);
@@ -63,9 +64,9 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-white">
       <div className="w-full max-w-md bg-slate-900 text-white rounded-xl shadow-lg p-8">
 
-        <h1 className="text-2xl font-bold text-center">
-          <span className="text-orange-500">L</span>ingaasys
-        </h1>
+        <div className="flex justify-center mb-1">
+          <img src={logo} alt="Lingaasys" className="h-10 w-auto object-contain" />
+        </div>
 
         <p className="text-center text-gray-400 mb-6">
           IT Service Desk
@@ -91,6 +92,16 @@ export default function Login() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+
+          {/* Forgot Password */}
+          <div className="text-right mb-3">
+            <Link
+              to="/forgot-password"
+              className="text-sm text-blue-400 hover:underline"
+            >
+              Forgot Password?
+            </Link>
+          </div>
 
           <button
             type="submit"

@@ -55,7 +55,7 @@ export const signup = async (req, res) => {
       },
     });
 
-    console.log(`✅ User created successfully: ${user.email} (Role: ${role})`);
+    console.log(` User created successfully: ${user.email} (Role: ${role})`);
 
     res.status(201).json({
       message: "User created successfully",
@@ -67,7 +67,7 @@ export const signup = async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("❌ Signup error:", err.message);
+    console.error(" Signup error:", err.message);
     res.status(500).json({ message: "Signup failed: " + err.message });
   }
 };
@@ -110,7 +110,7 @@ export const login = async (req, res) => {
       { expiresIn: "1d" }
     );
 
-    console.log(`✅ Login successful: ${user.email} (Role: ${user.role})`);
+    console.log(` Login successful: ${user.email} (Role: ${user.role})`);
 
     res.json({
       token,
@@ -181,5 +181,31 @@ export const changePassword = async (req, res) => {
   } catch (err) {
     console.error(" Change password error:", err.message);
     res.status(500).json({ message: "Failed to change password: " + err.message });
+  }
+};
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email, newPassword } = req.body;
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await prisma.user.update({
+      where: { email },
+      data: { password: hashedPassword },
+    });
+
+    res.json({ message: "Password reset successful" });
+
+  } catch (error) {
+    res.status(500).json({ message: "Error resetting password" });
   }
 };

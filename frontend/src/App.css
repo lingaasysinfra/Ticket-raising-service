@@ -39,7 +39,7 @@
   margin-top: 15px;
   margin-bottom: 6px;
   font-weight: 600;
-  color: #111827;   /* DARK TEXT ✅ */
+  color: #111827;   /* DARK TEXT  */
 }
 
 /* Inputs */
@@ -49,7 +49,7 @@
   border-radius: 6px;
   border: 1px solid #d1d5db;
   font-size: 14px;
-  color: #111827;  /* typing visible ✅ */
+  color: #111827;  /* typing visible  */
   background: #fff;
 }
 

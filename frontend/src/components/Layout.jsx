@@ -1,5 +1,6 @@
 // src/components/Layout.jsx
 import { Link, useLocation } from "react-router-dom";
+import logo from "../assets/lingaasys-logo.png";
 
 export default function Layout({ children }) {
   const location = useLocation();
@@ -18,9 +19,9 @@ export default function Layout({ children }) {
       {/* Sidebar */}
       <aside className="w-64 bg-gradient-to-b from-slate-900 to-slate-800 text-white flex flex-col">
         <div className="p-6 border-b border-slate-700">
-          <h1 className="text-xl font-bold">
-            <span className="text-orange-500">L</span>ingaasys
-          </h1>
+          <div className="flex justify-center mb-1">
+            <img src={logo} alt="Lingaasys" className="h-10 w-auto object-contain" />
+          </div>
           <p className="text-sm text-gray-400">IT Service Desk</p>
         </div>
 

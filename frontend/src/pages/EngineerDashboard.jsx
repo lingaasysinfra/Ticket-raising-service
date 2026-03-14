@@ -189,7 +189,7 @@ export default function EngineerDashboard() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
-                      {ticket.createdByUser?.username || "Unknown"}
+                      {ticket.createdBy?.username || "Unknown"}
                     </td>
                     <td className="px-6 py-4 text-center">
                       <button
