@@ -1,13 +1,24 @@
-// src/pages/RaiseTicket.jsx
 import { useState } from "react";
 import MainLayout from "../Layout/MainLayout";
 import { useNavigate } from "react-router-dom";
-import api from "../services/api"; //  API import
+import api from "../services/api";
+
+const DEPARTMENTS = [
+  "AV7 Branding",
+  "Online Team",
+  "Master Team",
+  "SOS",
+  "AV7 Medias",
+  "Civil",
+  "Communication",
+  "IT",
+  "HR",
+  "Finance",
+];
 
 export default function RaiseTicket() {
   const navigate = useNavigate();
 
-  //  form state
   const [formData, setFormData] = useState({
     title: "",
     category: "",
@@ -16,70 +27,58 @@ export default function RaiseTicket() {
     description: "",
   });
 
-  // file state (optional)
-  const [file, setFile] = useState(null);
+  const [file, setFile]               = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  //  input change handler
   const handleChange = (e) => {
-    setFormData((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }));
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  //  submit handler
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
 
     try {
-      setIsSubmitting(true);
+      const token = localStorage.getItem("token");
+      const headers = { Authorization: `Bearer ${token}` };
 
-      // Build payload as FormData when a file is present (optional)
-      let payload;
-      let headers = {};
+      let response;
 
       if (file) {
-        payload = new FormData();
-        payload.append("title", formData.title);
+        // Send as multipart/form-data when file is attached
+        const payload = new FormData();
+        payload.append("title",       formData.title);
         payload.append("description", formData.description);
-        payload.append("priority", formData.priority);
-        payload.append("category", formData.category);
-        payload.append("department", formData.department);
-        payload.append("attachment", file);
+        payload.append("priority",    formData.priority);
+        payload.append("category",    formData.category);
+        payload.append("department",  formData.department);
+        payload.append("attachment",  file);  // ✅ only append when file exists
+        response = await api.post("/tickets/raise", payload, { headers });
       } else {
-        // No file: still send JSON (backend accepts JSON body)
-        payload = {
-          title: formData.title,
-          description: formData.description,
-          priority: formData.priority,
-          category: formData.category,
-          department: formData.department,
-        };
-        headers["Content-Type"] = "application/json";
+        // Send as JSON when no file
+        response = await api.post(
+          "/tickets/raise",
+          {
+            title:       formData.title,
+            description: formData.description,
+            priority:    formData.priority,
+            category:    formData.category,
+            department:  formData.department,
+            // ✅ no attachment field at all — avoids sending undefined
+          },
+          { headers: { ...headers, "Content-Type": "application/json" } }
+        );
       }
 
-      // Attach token if present
-      const token = localStorage.getItem("token");
-      if (token) headers["Authorization"] = `Bearer ${token}`;
+      console.log("✅ Ticket Created", response?.data);
 
-      // Use axios directly; when payload is FormData, axios sets appropriate headers automatically.
-      const response = file
-        ? await api.post("/tickets/raise", payload, { headers })
-        : await api.post("/tickets/raise", payload, { headers });
-
-      console.log(" Ticket Created Successfully", response?.data);
-
-      // Redirect based on user role
       const userRole = localStorage.getItem("role");
-      if (userRole === "USER") {
-        navigate("/dashboard");
-      } else {
-        navigate("/tickets");
-      }
+      navigate(userRole === "USER" ? "/dashboard" : "/tickets");
     } catch (err) {
-      console.error(" Error creating ticket:", err?.response || err);
-      alert("Failed to create ticket");
+      console.error("❌ Error creating ticket:", err?.response || err);
+      alert(err?.response?.data?.message || "Failed to create ticket. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -88,24 +87,18 @@ export default function RaiseTicket() {
   return (
     <MainLayout>
       <div className="max-w-3xl mx-auto">
-        {/* Title */}
-        <h1 className="text-2xl font-semibold mb-1">
-          Raise a Ticket
-        </h1>
+        <h1 className="text-2xl font-semibold mb-1">Raise a Ticket</h1>
         <p className="text-gray-500 mb-6">
-          Submit your concern and it will be sent to the hardware team
+          Submit your concern and it will be sent to the support team
         </p>
 
-        {/* Card */}
         <form
           onSubmit={handleSubmit}
           className="bg-white rounded-xl shadow p-8 space-y-6"
         >
           {/* Issue Title */}
           <div>
-            <label className="block mb-2 font-medium">
-              Issue Title
-            </label>
+            <label className="block mb-2 font-medium">Issue Title</label>
             <input
               type="text"
               name="title"
@@ -114,21 +107,21 @@ export default function RaiseTicket() {
               placeholder="Brief description of the issue"
               className="w-full border rounded-lg p-3 bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
+              disabled={isSubmitting}
             />
           </div>
 
           {/* Category + Priority */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block mb-2 font-medium">
-                Category
-              </label>
+              <label className="block mb-2 font-medium">Category</label>
               <select
                 name="category"
                 value={formData.category}
                 onChange={handleChange}
-                className="w-full border rounded-lg p-3 bg-gray-100"
+                className="w-full border rounded-lg p-3 bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
+                disabled={isSubmitting}
               >
                 <option value="">Select category</option>
                 <option>Hardware</option>
@@ -138,15 +131,14 @@ export default function RaiseTicket() {
             </div>
 
             <div>
-              <label className="block mb-2 font-medium">
-                Priority
-              </label>
+              <label className="block mb-2 font-medium">Priority</label>
               <select
                 name="priority"
                 value={formData.priority}
                 onChange={handleChange}
-                className="w-full border rounded-lg p-3 bg-gray-100"
+                className="w-full border rounded-lg p-3 bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
+                disabled={isSubmitting}
               >
                 <option value="">Select priority</option>
                 <option>Low</option>
@@ -158,65 +150,97 @@ export default function RaiseTicket() {
 
           {/* Department */}
           <div>
-            <label className="block mb-2 font-medium">
-              Department
-            </label>
+            <label className="block mb-2 font-medium">Department</label>
             <select
               name="department"
               value={formData.department}
               onChange={handleChange}
-              className="w-full border rounded-lg p-3 bg-gray-100"
+              className="w-full border rounded-lg p-3 bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
+              disabled={isSubmitting}
             >
               <option value="">Select your department</option>
-              <option>IT</option>
-              <option>HR</option>
-              <option>Finance</option>
+              {DEPARTMENTS.map((dept) => (
+                <option key={dept} value={dept}>{dept}</option>
+              ))}
             </select>
           </div>
 
           {/* Description */}
           <div>
-            <label className="block mb-2 font-medium">
-              Detailed Description
-            </label>
+            <label className="block mb-2 font-medium">Detailed Description</label>
             <textarea
               rows="5"
               name="description"
               value={formData.description}
               onChange={handleChange}
               placeholder="Describe the issue in detail. Include any troubleshooting steps you've already taken."
-              className="w-full border rounded-lg p-3 bg-gray-100 resize-none"
+              className="w-full border rounded-lg p-3 bg-gray-100 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
+              disabled={isSubmitting}
             />
           </div>
 
-          {/* Upload (optional) */}
+          {/* Attachment (optional) */}
           <div>
-            <label className="block mb-2 font-medium">Attachments (Screenshots / Videos)</label>
-
-            <label className="block border-2 border-dashed rounded-xl p-6 text-center text-gray-500 cursor-pointer">
+            <label className="block mb-2 font-medium">
+              Attachments{" "}
+              <span className="text-gray-400 font-normal text-sm">(Screenshots / Videos — optional)</span>
+            </label>
+            <label
+              className={`block border-2 border-dashed rounded-xl p-6 text-center text-gray-500 ${
+                isSubmitting
+                  ? "cursor-not-allowed opacity-60"
+                  : "cursor-pointer hover:border-blue-400 transition"
+              }`}
+            >
               <input
                 type="file"
                 name="attachment"
-                onChange={(e) => setFile(e.target.files && e.target.files[0])}
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
                 className="hidden"
                 accept="image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                disabled={isSubmitting}
               />
-
-              <div>
-                <p>{file ? `Selected file: ${file.name}` : "Click to upload a screenshot, video or document (optional)"}</p>
-                <p className="text-xs text-gray-400 mt-2">Max file size 50MB. Attachment is optional.</p>
-              </div>
+              <p className="text-sm">
+                {file ? (
+                  <span className="text-blue-600 font-medium">📎 {file.name}</span>
+                ) : (
+                  "Click to upload a screenshot, video or document"
+                )}
+              </p>
+              <p className="text-xs text-gray-400 mt-1">Max file size 50MB</p>
             </label>
           </div>
 
-          {/* Button */}
+          {/* Submit */}
           <button
             type="submit"
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition"
+            disabled={isSubmitting}
+            className={`w-full py-3 rounded-lg font-medium transition flex items-center justify-center gap-3 ${
+              isSubmitting
+                ? "bg-blue-400 cursor-not-allowed text-white"
+                : "bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+            }`}
           >
-            Raise Ticket
+            {isSubmitting ? (
+              <>
+                <svg
+                  className="animate-spin h-5 w-5 text-white"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle className="opacity-25" cx="12" cy="12" r="10"
+                    stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                </svg>
+                Submitting ticket...
+              </>
+            ) : (
+              "Raise Ticket"
+            )}
           </button>
         </form>
       </div>

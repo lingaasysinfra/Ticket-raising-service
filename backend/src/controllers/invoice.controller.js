@@ -1,24 +1,65 @@
 import prisma from "../config/prisma.js";
+import { generateInvoicePDF } from "../utils/invoiceGenerator.js";
+import { sendEmail } from "../services/email.service.js";
+import { createNotification } from "./notification.controller.js";
 
-/* ================= GET INVOICES ================= */
+/* ── safe number helper ── */
+const num = (v, fallback = 0) => (isNaN(Number(v)) ? fallback : Number(v));
+
+/* ── safe pdfUrl read — column may not exist in old Prisma clients ── */
+const safePdfUrl = (inv) => {
+  try { return inv.pdfUrl ?? null; } catch { return null; }
+};
+
+/* ================= GET INVOICES (role-filtered) ================= */
 export const getInvoices = async (req, res) => {
   try {
+    const user = req.user;
+    let where = {};
+
+    if (user.role === "SUPPORT_ENGINEER" || user.role === "NETWORK_ENGINEER") {
+      where = { ticket: { assignedToId: user.id } };
+    } else if (user.role === "USER") {
+      where = { ticket: { createdById: user.id } };
+    }
+
     const invoices = await prisma.invoice.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       include: {
         ticket: {
-          select: { id: true, title: true, status: true, createdById: true, assignedToId: true },
           include: {
-            createdBy: { select: { username: true, email: true } },
-            assignedTo: { select: { username: true, email: true } },
+            createdBy: { select: { id: true, username: true, email: true } },
+            assignedTo: { select: { id: true, username: true, email: true } },
           },
         },
       },
     });
-    res.json(invoices);
+
+    // Attach pdfUrl via raw query (handles case where Prisma client is stale)
+    const ids = invoices.map((i) => i.id);
+    let pdfMap = {};
+    if (ids.length > 0) {
+      try {
+        const rows = await prisma.$queryRaw`
+          SELECT id, "pdfUrl" FROM "Invoice" WHERE id = ANY(${ids}::int[])
+        `;
+        rows.forEach((r) => { pdfMap[r.id] = r.pdfUrl; });
+      } catch (e) {
+        console.warn("pdfUrl column not yet in DB — run migration SQL");
+      }
+    }
+
+    // Merge pdfUrl into each invoice
+    const result = invoices.map((inv) => ({
+      ...inv,
+      pdfUrl: pdfMap[inv.id] ?? safePdfUrl(inv) ?? null,
+    }));
+
+    res.json(result);
   } catch (err) {
     console.error(" Error fetching invoices:", err);
-    res.status(500).json({ message: "Failed to fetch invoices" });
+    res.status(500).json({ message: "Failed to fetch invoices: " + err.message });
   }
 };
 
@@ -26,71 +67,87 @@ export const getInvoices = async (req, res) => {
 export const getInvoiceById = async (req, res) => {
   try {
     const { id } = req.params;
+    const user = req.user;
+
     const invoice = await prisma.invoice.findUnique({
-      where: { id: Number(id) },
+      where: { id: num(id) },
       include: {
         ticket: {
-          select: { id: true, title: true, status: true, createdById: true, assignedToId: true },
           include: {
-            createdBy: { select: { username: true, email: true } },
-            assignedTo: { select: { username: true, email: true } },
+            createdBy: { select: { id: true, username: true, email: true } },
+            assignedTo: { select: { id: true, username: true, email: true } },
           },
         },
       },
     });
 
-    if (!invoice) {
-      return res.status(404).json({ message: "Invoice not found" });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+
+    if (user.role === "USER" && invoice.ticket.createdById !== user.id)
+      return res.status(403).json({ message: "Access denied" });
+
+    if (
+      (user.role === "SUPPORT_ENGINEER" || user.role === "NETWORK_ENGINEER") &&
+      invoice.ticket.assignedToId !== user.id
+    )
+      return res.status(403).json({ message: "Access denied" });
+
+    // Fetch pdfUrl via raw SQL
+    let pdfUrl = safePdfUrl(invoice);
+    try {
+      const rows = await prisma.$queryRaw`
+        SELECT "pdfUrl" FROM "Invoice" WHERE id = ${num(id)}
+      `;
+      if (rows.length > 0) pdfUrl = rows[0].pdfUrl;
+    } catch (e) {
+      console.warn("pdfUrl column not available");
     }
 
-    res.json(invoice);
+    res.json({ ...invoice, pdfUrl });
   } catch (err) {
     console.error(" Error fetching invoice:", err);
-    res.status(500).json({ message: "Failed to fetch invoice" });
+    res.status(500).json({ message: "Failed to fetch invoice: " + err.message });
   }
 };
 
-/* ================= CREATE INVOICE FOR TICKET ================= */
+/* ================= CREATE INVOICE ================= */
 export const createInvoice = async (req, res) => {
   try {
     const { ticketId, baseCharge, description } = req.body;
+    if (!ticketId) return res.status(400).json({ message: "Ticket ID required" });
 
-    if (!ticketId) {
-      return res.status(400).json({ message: "Ticket ID required" });
-    }
-
-    // Check if ticket exists
     const ticket = await prisma.ticket.findUnique({
-      where: { id: Number(ticketId) },
+      where: { id: num(ticketId) },
+      include: {
+        createdBy: { select: { id: true, email: true, username: true } },
+        assignedTo: { select: { id: true, email: true, username: true } },
+      },
     });
 
-    if (!ticket) {
-      return res.status(404).json({ message: "Ticket not found" });
-    }
+    if (!ticket) return res.status(404).json({ message: "Ticket not found" });
 
-    // Check if invoice already exists
-    const existingInvoice = await prisma.invoice.findFirst({
-      where: { ticketId: Number(ticketId) },
-    });
+    const existing = await prisma.invoice.findFirst({ where: { ticketId: num(ticketId) } });
+    if (existing) return res.status(400).json({ message: "Invoice already exists for this ticket" });
 
-    if (existingInvoice) {
-      return res.status(400).json({ message: "Invoice already exists for this ticket" });
-    }
+    const base = num(baseCharge, ticket.serviceCharge || 100);
 
-    const base = baseCharge || ticket.serviceCharge || 100;
     const invoice = await prisma.invoice.create({
       data: {
-        ticketId: Number(ticketId),
+        ticketId: num(ticketId),
         baseCharge: base,
+        extraCharge: 0,
         totalCharge: base,
-        description,
+        description: description || null,
       },
       include: {
-        ticket: { select: { title: true, status: true } },
+        ticket: {
+          include: {
+            createdBy: { select: { id: true, username: true, email: true } },
+            assignedTo: { select: { id: true, username: true, email: true } },
+          },
+        },
       },
     });
-
-    console.log(` Invoice created for Ticket #${ticketId}`);
 
     res.status(201).json(invoice);
   } catch (err) {
@@ -99,45 +156,124 @@ export const createInvoice = async (req, res) => {
   }
 };
 
-/* ================= UPDATE INVOICE (ADD EXTRA CHARGE) ================= */
+/* ================= UPDATE INVOICE (add/edit extra charge) ================= */
 export const updateInvoice = async (req, res) => {
   try {
     const { id } = req.params;
     const { extraCharge, description } = req.body;
 
-    if (extraCharge === undefined && !description) {
-      return res.status(400).json({ message: "Provide extra charge or description" });
-    }
+    if (extraCharge === undefined && !description)
+      return res.status(400).json({ message: "Provide extraCharge or description" });
 
     const invoice = await prisma.invoice.findUnique({
-      where: { id: Number(id) },
+      where: { id: num(id) },
+      include: {
+        ticket: {
+          include: {
+            createdBy: { select: { id: true, email: true, username: true } },
+            assignedTo: { select: { id: true, email: true, username: true } },
+          },
+        },
+      },
     });
 
-    if (!invoice) {
-      return res.status(404).json({ message: "Invoice not found" });
-    }
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
 
-    const extra = extraCharge !== undefined ? extraCharge : invoice.extraCharge;
+    const extra       = extraCharge !== undefined ? num(extraCharge) : invoice.extraCharge;
     const totalCharge = invoice.baseCharge + extra;
 
-    const updatedInvoice = await prisma.invoice.update({
-      where: { id: Number(id) },
+    const updated = await prisma.invoice.update({
+      where: { id: num(id) },
       data: {
         extraCharge: extra,
         totalCharge,
         description: description || invoice.description,
       },
       include: {
-        ticket: { select: { title: true, status: true } },
+        ticket: {
+          include: {
+            createdBy: { select: { id: true, email: true, username: true } },
+            assignedTo: { select: { id: true, email: true, username: true } },
+          },
+        },
       },
     });
 
-    console.log(` Invoice #${id} updated: Extra charge ₹${extra}`);
+    try {
+      if (invoice.ticket?.createdBy?.email) {
+        await sendEmail(
+          invoice.ticket.createdBy.email,
+          `[Invoice Updated] TKT-${String(invoice.ticket.id).padStart(3, "0")}: ${invoice.ticket.title}`,
+          `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+            <div style="background:#92400E;padding:24px;border-radius:8px 8px 0 0;">
+              <h2 style="color:white;margin:0;">Invoice Updated</h2>
+            </div>
+            <div style="background:#FFFBEB;padding:24px;border-radius:0 0 8px 8px;border:1px solid #FDE68A;">
+              <p><strong>Ticket:</strong> TKT-${String(invoice.ticket.id).padStart(3, "0")} — ${invoice.ticket.title}</p>
+              <p><strong>Base Charge:</strong> ₹${invoice.baseCharge}</p>
+              <p><strong>Additional Charge:</strong> ₹${extra}</p>
+              <p><strong>Total Amount:</strong> ₹${totalCharge}</p>
+            </div>
+          </div>`
+        );
+        await createNotification(
+          invoice.ticket.createdBy.id,
+          "Invoice Updated",
+          `Invoice for TKT-${String(invoice.ticket.id).padStart(3, "0")}: "${invoice.ticket.title}" updated. New total: ₹${totalCharge}`,
+          "invoice"
+        );
+      }
+    } catch (notifyErr) {
+      console.error("Notification error (non-fatal):", notifyErr);
+    }
 
-    res.json(updatedInvoice);
+    res.json(updated);
   } catch (err) {
     console.error(" Error updating invoice:", err);
     res.status(500).json({ message: "Failed to update invoice: " + err.message });
+  }
+};
+
+/* ================= REGENERATE PDF ================= */
+export const regenerateInvoicePDF = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Fetch invoice with ticket details
+    const invoice = await prisma.invoice.findUnique({
+      where: { id: num(id) },
+      include: {
+        ticket: {
+          include: {
+            createdBy: { select: { id: true, email: true, username: true } },
+            assignedTo: { select: { id: true, email: true, username: true } },
+          },
+        },
+      },
+    });
+
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+
+    // Generate the PDF
+    const { filePath, relativePath } = await generateInvoicePDF(invoice.ticket, invoice);
+
+    // ── Save pdfUrl using raw SQL to bypass stale Prisma client ──
+    // This works even if `npx prisma generate` hasn't been re-run after migration
+    await prisma.$executeRaw`
+      UPDATE "Invoice"
+      SET "pdfUrl" = ${relativePath}
+      WHERE id = ${num(id)}
+    `;
+
+    console.log(` PDF regenerated for Invoice #${id}: ${relativePath}`);
+
+    res.json({
+      message: "PDF generated successfully",
+      pdfUrl: relativePath,
+    });
+  } catch (err) {
+    console.error(" Error regenerating PDF:", err);
+    res.status(500).json({ message: "Failed to regenerate PDF: " + err.message });
   }
 };
 
@@ -145,17 +281,42 @@ export const updateInvoice = async (req, res) => {
 export const getInvoicesByTicket = async (req, res) => {
   try {
     const { ticketId } = req.params;
+
     const invoices = await prisma.invoice.findMany({
-      where: { ticketId: Number(ticketId) },
+      where: { ticketId: num(ticketId) },
       orderBy: { createdAt: "desc" },
       include: {
-        ticket: { select: { title: true, status: true } },
+        ticket: {
+          include: {
+            createdBy: { select: { id: true, username: true, email: true } },
+            assignedTo: { select: { id: true, username: true, email: true } },
+          },
+        },
       },
     });
 
-    res.json(invoices);
+    // Attach pdfUrl via raw SQL
+    const ids = invoices.map((i) => i.id);
+    let pdfMap = {};
+    if (ids.length > 0) {
+      try {
+        const rows = await prisma.$queryRaw`
+          SELECT id, "pdfUrl" FROM "Invoice" WHERE id = ANY(${ids}::int[])
+        `;
+        rows.forEach((r) => { pdfMap[r.id] = r.pdfUrl; });
+      } catch (e) {
+        console.warn("pdfUrl column not available");
+      }
+    }
+
+    const result = invoices.map((inv) => ({
+      ...inv,
+      pdfUrl: pdfMap[inv.id] ?? safePdfUrl(inv) ?? null,
+    }));
+
+    res.json(result);
   } catch (err) {
-    console.error(" Error fetching invoices:", err);
-    res.status(500).json({ message: "Failed to fetch invoices" });
+    console.error(" Error fetching invoices by ticket:", err);
+    res.status(500).json({ message: "Failed to fetch invoices: " + err.message });
   }
 };

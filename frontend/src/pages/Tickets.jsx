@@ -96,7 +96,6 @@ export default function Tickets() {
           <option value="All">All</option>
           <option value="OPEN">Open</option>
           <option value="IN_PROGRESS">In Progress</option>
-          <option value="COMPLETED">Completed</option>
           <option value="CLOSED">Closed</option>
         </select>
         <select

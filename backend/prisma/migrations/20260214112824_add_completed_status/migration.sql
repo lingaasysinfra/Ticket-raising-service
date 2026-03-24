@@ -6,7 +6,7 @@
 */
 -- AlterEnum
 BEGIN;
-CREATE TYPE "Status_new" AS ENUM ('OPEN', 'IN_PROGRESS', 'COMPLETED', 'CLOSED');
+CREATE TYPE "Status_new" AS ENUM ('OPEN', 'IN_PROGRESS', 'CLOSED');
 ALTER TABLE "Ticket" ALTER COLUMN "status" DROP DEFAULT;
 ALTER TABLE "Ticket" ALTER COLUMN "status" TYPE "Status_new" USING ("status"::text::"Status_new");
 ALTER TYPE "Status" RENAME TO "Status_old";

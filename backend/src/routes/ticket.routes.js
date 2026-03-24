@@ -1,5 +1,5 @@
 import express from "express";
-import { 
+import {
   raiseTicket,
   startTimer,
   pauseTimer,
@@ -10,59 +10,30 @@ import {
   getAllTickets,
   getTicketById,
   getTicketsByStatus,
-  closeTicket
+  closeTicket,
+  updateTicketStatus,
 } from "../controllers/ticket.controller.js";
 import { authenticate, authorize } from "../middlewares/auth.middleware.js";
 import { upload } from "../utils/multer.js";
 
 const router = express.Router();
 
-// Get all tickets
-router.get("/", authenticate, getAllTickets);
-
-// Get tickets by status
+router.get("/",               authenticate, getAllTickets);
 router.get("/status/:status", authenticate, getTicketsByStatus);
+router.get("/:id",            authenticate, getTicketById);
 
-// Get ticket by ID (must be after /status/:status so :status doesn't match :id)
-router.get("/:id", authenticate, getTicketById);
+router.post("/raise",  authenticate, upload.single("attachment"), raiseTicket);
+router.post("/assign", authenticate, authorize("SUPERADMIN", "MANAGER"), assignTicket);
+router.post("/claim",  authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), claimTicket);
 
-// Create new ticket
-router.post(
-  "/raise",
-  authenticate,
-  upload.single("attachment"),
-  raiseTicket
-);
-
-// Assign ticket (by SUPERADMIN/MANAGER)
-router.post(
-  "/assign",
-  authenticate,
-  authorize("SUPERADMIN", "MANAGER"),
-  assignTicket
-);
-
-// Claim ticket (by Support / Network Engineers)
-router.post(
-  "/claim",
-  authenticate,
-  authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"),
-  claimTicket
-);
-
-// Start or resume timer (engineers)
 router.post("/:id/start", authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), startTimer);
-
-// Pause timer without completing
 router.post("/:id/pause", authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), pauseTimer);
+router.post("/:id/stop",  authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), stopTimer);
 
-// Stop timer and mark completed (engineers)
-router.post("/:id/stop", authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), stopTimer);
+// Inline status dropdown update (engineers for their tickets, admins/managers for all)
+router.patch("/:id/status", authenticate, updateTicketStatus);
 
-// Sign ticket
-router.post("/:id/sign", authenticate, signTicket);
-
-// Close ticket
+router.post("/:id/sign",  authenticate, signTicket);
 router.post("/:id/close", authenticate, closeTicket);
 
 export default router;
