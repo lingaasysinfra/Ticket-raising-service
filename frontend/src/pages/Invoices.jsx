@@ -76,13 +76,13 @@ export default function Invoices() {
 
   const canAddExtraCharge = user?.role === "SUPERADMIN" || user?.role === "MANAGER";
 
-  // Build full URL from DB-stored relative path
-  // e.g. "invoices/invoice_2_ticket_11.pdf" → "http://localhost:5000/uploads/invoices/invoice_2_ticket_11.pdf"
+  // PDF is stored as base64 in DB — download via API endpoint
+  // This avoids any file system dependency
+  const pdfDownloadUrl = (inv) =>
+    inv.pdfBase64 ? `${API_BASE}/api/invoices/${inv.id}/download-pdf` : null;
+
   const fileUrl = (relativePath) =>
     relativePath ? `${API_BASE}/uploads/${relativePath}` : null;
-
-  // Check if PDF file actually exists by trying to verify the pdfUrl
-  const pdfDownloadUrl = (inv) => fileUrl(inv.pdfUrl);
 
   if (loading) {
     return (

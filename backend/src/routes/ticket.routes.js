@@ -1,17 +1,9 @@
 import express from "express";
 import {
-  raiseTicket,
-  startTimer,
-  pauseTimer,
-  stopTimer,
-  assignTicket,
-  claimTicket,
-  signTicket,
-  getAllTickets,
-  getTicketById,
-  getTicketsByStatus,
-  closeTicket,
-  updateTicketStatus,
+  raiseTicket, startTimer, pauseTimer, stopTimer,
+  assignTicket, claimTicket, signTicket, getAllTickets,
+  getTicketById, getTicketsByStatus, closeTicket,
+  updateTicketStatus, sendSignatureRequest, submitSignature,
 } from "../controllers/ticket.controller.js";
 import { authenticate, authorize } from "../middlewares/auth.middleware.js";
 import { upload } from "../utils/multer.js";
@@ -30,7 +22,13 @@ router.post("/:id/start", authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_E
 router.post("/:id/pause", authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), pauseTimer);
 router.post("/:id/stop",  authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), stopTimer);
 
-// Inline status dropdown update (engineers for their tickets, admins/managers for all)
+// Send signature request email to user (engineer only)
+router.post("/:id/request-signature", authenticate, authorize("SUPPORT_ENGINEER", "NETWORK_ENGINEER"), sendSignatureRequest);
+
+// User submits their signature
+router.post("/:id/submit-signature", authenticate, submitSignature);
+
+// Inline status dropdown update
 router.patch("/:id/status", authenticate, updateTicketStatus);
 
 router.post("/:id/sign",  authenticate, signTicket);

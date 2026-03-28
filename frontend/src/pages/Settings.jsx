@@ -151,15 +151,15 @@ export default function Settings() {
 
         <div className="space-y-6">
           {/* Common Contact Number */}
-          <div className="bg-white rounded-lg shadow p-6">
+          {/* <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold text-gray-800 mb-4">
               Common Contact Number
             </h2>
             <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded">
               {/* <p className="text-gray-600 text-sm">Hardware Support Contact:</p> */}
-              <p className="text-3xl font-bold text-blue-600">+91-9002088828</p>
+              {/* <p className="text-3xl font-bold text-blue-600">+91-9002088828</p>
             </div>
-          </div>
+          </div> */}
 
           {/* Add Team Member Form */}
           <div className="bg-white rounded-lg shadow p-6">

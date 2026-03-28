@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState, useRef, useCallback } from "react";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, Clock, Play, Pause, StopCircle,
-  CheckCircle, User, Tag, Building2, Calendar,
-  AlertTriangle, FileText, IndianRupee, Zap, X,
+  ArrowLeft, Clock, Play, Pause, CheckCircle,
+  User, Tag, Building2, Calendar, AlertTriangle,
+  FileText, IndianRupee, Zap, X, Mail, PenLine,
+  Trash2, StopCircle,
 } from "lucide-react";
 import MainLayout from "../Layout/MainLayout";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
-/* ═══════════════════════════════════════════════
-   MARK COMPLETE MODAL  (embedded — no import needed)
-═══════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════
+   MARK COMPLETE MODAL (engineer enters service charge)
+══════════════════════════════════════════════════════ */
 function MarkCompleteModal({ isOpen, onClose, onConfirm, ticketTitle }) {
   const [amount, setAmount]   = useState("");
   const [error, setError]     = useState("");
@@ -20,244 +21,279 @@ function MarkCompleteModal({ isOpen, onClose, onConfirm, ticketTitle }) {
   if (!isOpen) return null;
 
   const QUICK = [100, 200, 300, 500, 800, 1000];
-
-  const validate = (val) => {
-    const n = Number(val);
-    if (!val || val === "")  return "Please enter a service charge.";
-    if (isNaN(n) || n <= 0) return "Amount must be greater than ₹0.";
-    if (n % 100 !== 0)      return "Amount must be a multiple of ₹100 (e.g. 100, 200, 300…)";
+  const validate = (v) => {
+    const n = Number(v);
+    if (!v) return "Please enter a service charge.";
+    if (isNaN(n) || n <= 0) return "Amount must be > ₹0.";
+    if (n % 100 !== 0) return "Amount must be a multiple of ₹100.";
     return "";
-  };
-
-  const handleInput = (val) => {
-    setAmount(val);
-    if (val) setError(validate(val));
-    else setError("");
-  };
-
-  const handleQuick = (val) => {
-    setAmount(String(val));
-    setError("");
   };
 
   const handleConfirm = async () => {
     const err = validate(amount);
     if (err) { setError(err); return; }
     setLoading(true);
-    try {
-      await onConfirm(Number(amount));
-    } catch (e) {
-      setError(e?.response?.data?.message || e?.message || "Something went wrong.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleClose = () => {
-    if (loading) return;
-    setAmount("");
-    setError("");
-    onClose();
+    try { await onConfirm(Number(amount)); }
+    catch (e) { setError(e?.response?.data?.message || e?.message || "Failed."); }
+    finally { setLoading(false); }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(2px)" }}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(2px)" }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-
-        {/* Header */}
-        <div
-          className="relative px-6 py-5"
-          style={{ background: "linear-gradient(135deg, #ea580c 0%, #c2410c 100%)" }}
-        >
+        <div className="relative px-6 py-5"
+             style={{ background: "linear-gradient(135deg,#ea580c,#c2410c)" }}>
           <div className="flex items-center gap-3">
-            <div className="bg-white/20 p-2 rounded-xl">
-              <CheckCircle className="text-white w-5 h-5" />
-            </div>
+            <div className="bg-white/20 p-2 rounded-xl"><CheckCircle className="text-white w-5 h-5" /></div>
             <div>
-              <h2 className="text-white font-bold text-lg leading-tight">Mark as Completed</h2>
+              <h2 className="text-white font-bold text-lg">Mark as Completed</h2>
               <p className="text-orange-100 text-xs mt-0.5">Enter service charge to generate invoice</p>
             </div>
           </div>
-          <button
-            onClick={handleClose}
-            disabled={loading}
-            className="absolute top-4 right-4 text-white/70 hover:text-white transition disabled:opacity-40"
-          >
+          <button onClick={onClose} disabled={loading}
+                  className="absolute top-4 right-4 text-white/70 hover:text-white">
             <X size={20} />
           </button>
         </div>
-
-        <div className="p-6 space-y-5">
-
-          {/* Ticket reference */}
-          <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-            <p className="text-xs text-gray-400 mb-1 font-medium uppercase tracking-wide">Ticket</p>
-            <p className="text-sm font-semibold text-gray-800 truncate">{ticketTitle || "—"}</p>
+        <div className="p-6 space-y-4">
+          <div className="bg-gray-50 border rounded-xl px-4 py-3">
+            <p className="text-xs text-gray-400 mb-1 uppercase tracking-wide">Ticket</p>
+            <p className="text-sm font-semibold text-gray-800 truncate">{ticketTitle}</p>
           </div>
-
-          {/* Info banner */}
-          <div className="flex gap-2.5 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
+          <div className="flex gap-2 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
             <Zap className="text-orange-500 w-4 h-4 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-orange-700 leading-relaxed">
-              An invoice will be <strong>auto-generated</strong> and emailed to the customer.
-              Amount must be a <strong>multiple of ₹100</strong>.
-            </p>
+            <p className="text-xs text-orange-700">Invoice auto-generated. Amount must be a <strong>multiple of ₹100</strong>.</p>
           </div>
-
-          {/* Quick-select buttons */}
-          <div>
-            <p className="text-sm font-semibold text-gray-700 mb-2">Quick select</p>
-            <div className="grid grid-cols-3 gap-2">
-              {QUICK.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleQuick(q)}
-                  className={`py-2.5 rounded-xl text-sm font-semibold border-2 transition-all duration-150
-                    disabled:opacity-50 disabled:cursor-not-allowed
-                    ${Number(amount) === q
-                      ? "bg-orange-600 border-orange-600 text-white shadow-md"
-                      : "bg-white border-gray-200 text-gray-700 hover:border-orange-400 hover:text-orange-600"
-                    }`}
-                >
-                  ₹{q}
-                </button>
-              ))}
-            </div>
+          <div className="grid grid-cols-3 gap-2">
+            {QUICK.map((q) => (
+              <button key={q} onClick={() => { setAmount(String(q)); setError(""); }}
+                      className={`py-2.5 rounded-xl text-sm font-semibold border-2 transition ${
+                        Number(amount) === q ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-gray-200 text-gray-700 hover:border-orange-400"}`}>
+                ₹{q}
+              </button>
+            ))}
           </div>
-
-          {/* Custom amount input */}
           <div>
-            <p className="text-sm font-semibold text-gray-700 mb-2">Or enter custom amount</p>
             <div className="relative">
-              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                <IndianRupee className="w-4 h-4 text-gray-400" />
-              </div>
-              <input
-                type="number"
-                min="100"
-                step="100"
-                placeholder="e.g. 400"
-                value={amount}
-                onChange={(e) => handleInput(e.target.value)}
-                disabled={loading}
-                className={`w-full border-2 rounded-xl pl-9 pr-4 py-3 text-sm font-medium
-                  focus:outline-none transition-all duration-150
-                  disabled:opacity-50 disabled:cursor-not-allowed
-                  ${error
-                    ? "border-red-400 bg-red-50 focus:border-red-500"
-                    : amount && !error
-                    ? "border-green-400 bg-green-50 focus:border-green-500"
-                    : "border-gray-200 bg-gray-50 focus:border-orange-400 focus:bg-white"
-                  }`}
-              />
+              <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input type="number" min="100" step="100" placeholder="Custom amount"
+                     value={amount} onChange={(e) => { setAmount(e.target.value); setError(validate(e.target.value)); }}
+                     className={`w-full border-2 rounded-xl pl-9 pr-4 py-3 text-sm focus:outline-none ${error ? "border-red-400 bg-red-50" : amount && !error ? "border-green-400 bg-green-50" : "border-gray-200"}`} />
             </div>
-
-            {/* Error */}
-            {error && (
-              <div className="flex items-center gap-1.5 mt-2">
-                <AlertTriangle className="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
-                <p className="text-xs text-red-600 font-medium">{error}</p>
-              </div>
-            )}
-
-            {/* Valid indicator */}
-            {amount && !error && (
-              <div className="flex items-center gap-1.5 mt-2">
-                <CheckCircle className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
-                <p className="text-xs text-green-600 font-medium">
-                  ₹{Number(amount).toLocaleString("en-IN")} — looks good!
-                </p>
-              </div>
-            )}
+            {error && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertTriangle size={12} />{error}</p>}
+            {amount && !error && <p className="text-xs text-green-600 mt-1 flex items-center gap-1"><CheckCircle size={12} />₹{Number(amount).toLocaleString("en-IN")} — looks good!</p>}
           </div>
-
-          {/* Action buttons */}
           <div className="flex gap-3 pt-1">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={loading}
-              className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold text-sm
-                         hover:bg-gray-200 transition disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={loading || !!error || !amount}
-              className="flex-1 py-3 rounded-xl font-semibold text-sm text-white
-                         transition-all duration-150 flex items-center justify-center gap-2
-                         disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                background:
-                  loading || !!error || !amount
-                    ? "#fdba74"
-                    : "linear-gradient(135deg, #ea580c 0%, #c2410c 100%)",
-              }}
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10"
-                      stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                  </svg>
-                  Completing...
-                </>
-              ) : (
-                <>
-                  <CheckCircle size={15} />
-                  Confirm &amp; Generate Invoice
-                </>
-              )}
+            <button onClick={onClose} disabled={loading}
+                    className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:bg-gray-200">Cancel</button>
+            <button onClick={handleConfirm} disabled={loading || !!error || !amount}
+                    className="flex-1 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 disabled:opacity-50"
+                    style={{ background: loading || !!error || !amount ? "#fdba74" : "linear-gradient(135deg,#ea580c,#c2410c)" }}>
+              {loading ? <><svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>Completing...</>
+                       : <><CheckCircle size={15} />Confirm &amp; Generate Invoice</>}
             </button>
           </div>
-
         </div>
       </div>
     </div>
   );
 }
 
-/* ═══════════════════════════════════════════════
+/* ══════════════════════════════════════════════════════
+   SIGNATURE PAD MODAL (shown to user when sign=1 in URL)
+══════════════════════════════════════════════════════ */
+function SignaturePadModal({ isOpen, onClose, onSubmit, ticketTitle }) {
+  const canvasRef     = useRef(null);
+  const isDrawing     = useRef(false);
+  const [isEmpty, setIsEmpty]   = useState(true);
+  const [loading, setLoading]   = useState(false);
+
+  const getPos = (e, canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    if (e.touches) {
+      return {
+        x: (e.touches[0].clientX - rect.left) * scaleX,
+        y: (e.touches[0].clientY - rect.top) * scaleY,
+      };
+    }
+    return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+  };
+
+  const startDraw = (e) => {
+    e.preventDefault();
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const { x, y } = getPos(e, canvas);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    isDrawing.current = true;
+  };
+
+  const draw = (e) => {
+    e.preventDefault();
+    if (!isDrawing.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#1a1a1a";
+    const { x, y } = getPos(e, canvas);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    setIsEmpty(false);
+  };
+
+  const stopDraw = (e) => { e?.preventDefault(); isDrawing.current = false; };
+
+  const clearPad = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setIsEmpty(true);
+  };
+
+  const handleSubmit = async () => {
+    if (isEmpty) return;
+    setLoading(true);
+    try {
+      const dataUrl = canvasRef.current.toDataURL("image/png");
+      await onSubmit(dataUrl);
+    } catch (e) {
+      alert(e?.response?.data?.message || "Failed to submit signature");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(3px)" }}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+
+        {/* Header */}
+        <div className="px-6 py-5 flex items-center justify-between"
+             style={{ background: "linear-gradient(135deg,#ea580c,#c2410c)" }}>
+          <div className="flex items-center gap-3">
+            <div className="bg-white/20 p-2 rounded-xl"><PenLine className="text-white w-5 h-5" /></div>
+            <div>
+              <h2 className="text-white font-bold text-lg">Client Confirmation</h2>
+              <p className="text-orange-100 text-xs mt-0.5">Sign to confirm service completion</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-white/70 hover:text-white"><X size={20} /></button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          {/* Ticket info */}
+          <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
+            <p className="text-xs text-gray-500 mb-1">Ticket</p>
+            <p className="text-sm font-semibold text-gray-800">{ticketTitle}</p>
+          </div>
+
+          {/* Signature area */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm font-semibold text-gray-700">Your Signature</p>
+              <button onClick={clearPad}
+                      className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-red-600 transition">
+                <Trash2 size={13} /> Clear Pad
+              </button>
+            </div>
+
+            <div className="border-2 border-dashed border-orange-300 rounded-xl overflow-hidden bg-gray-50"
+                 style={{ touchAction: "none" }}>
+              <canvas
+                ref={canvasRef}
+                width={520}
+                height={220}
+                className="w-full cursor-crosshair"
+                onMouseDown={startDraw}
+                onMouseMove={draw}
+                onMouseUp={stopDraw}
+                onMouseLeave={stopDraw}
+                onTouchStart={startDraw}
+                onTouchMove={draw}
+                onTouchEnd={stopDraw}
+              />
+            </div>
+            <p className="text-xs text-gray-400 mt-1.5 text-center">
+              Use your cursor or touch to sign here
+            </p>
+          </div>
+
+          {/* Consent text */}
+          <div className="flex gap-2 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+            <CheckCircle className="text-blue-500 w-4 h-4 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-blue-700">
+              By signing above, you confirm that the service has been completed to your satisfaction and authorise invoice generation.
+            </p>
+          </div>
+
+          {/* Buttons */}
+          <div className="flex gap-3">
+            <button onClick={onClose}
+                    className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:bg-gray-200 transition">
+              Cancel
+            </button>
+            <button onClick={handleSubmit} disabled={isEmpty || loading}
+                    className="flex-1 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition disabled:opacity-50"
+                    style={{ background: isEmpty || loading ? "#fdba74" : "linear-gradient(135deg,#ea580c,#c2410c)" }}>
+              {loading
+                ? <><svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>Submitting...</>
+                : <><PenLine size={15} />Submit Signature</>}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════
    TICKET DETAIL PAGE
-═══════════════════════════════════════════════ */
+══════════════════════════════════════════════════════ */
 export default function TicketDetail() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const { id }           = useParams();
+  const navigate         = useNavigate();
+  const [searchParams]   = useSearchParams();
+  const { user }         = useAuth();
 
-  const [ticket, setTicket]                     = useState(null);
-  const [loading, setLoading]                   = useState(true);
-  const [timerLoading, setTimerLoading]         = useState(false);
+  const [ticket, setTicket]                       = useState(null);
+  const [loading, setLoading]                     = useState(true);
+  const [timerLoading, setTimerLoading]           = useState(false);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
-  const [elapsed, setElapsed]                   = useState(0);
+  const [showSignModal, setShowSignModal]         = useState(false);
+  const [signSending, setSignSending]             = useState(false);
+  const [elapsed, setElapsed]                     = useState(0);
+  const [signSuccess, setSignSuccess]             = useState(false);
 
-  // ── Fetch ticket ──
-  const fetchTicket = async () => {
+  // Auto-open signature pad if URL has ?sign=1
+  useEffect(() => {
+    if (searchParams.get("sign") === "1" && ticket && !ticket.signed) {
+      setShowSignModal(true);
+    }
+  }, [searchParams, ticket]);
+
+  const fetchTicket = useCallback(async () => {
     try {
       const token = localStorage.getItem("token");
-      const res = await api.get(`/tickets/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await api.get(`/tickets/${id}`, { headers: { Authorization: `Bearer ${token}` } });
       setTicket(res.data);
     } catch (err) {
       console.error("Error fetching ticket:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
-  useEffect(() => { fetchTicket(); }, [id]);
+  useEffect(() => { fetchTicket(); }, [fetchTicket]);
 
-  // ── Live elapsed timer ──
+  // Live elapsed timer
   useEffect(() => {
     if (!ticket?.timerStart) { setElapsed(0); return; }
     const tick = () => {
@@ -272,65 +308,69 @@ export default function TicketDetail() {
 
   const getToken = () => localStorage.getItem("token");
 
-  // ── Timer: Start ──
   const handleStart = async () => {
     setTimerLoading(true);
     try {
-      await api.post(`/tickets/${id}/start`, {}, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
+      await api.post(`/tickets/${id}/start`, {}, { headers: { Authorization: `Bearer ${getToken()}` } });
       await fetchTicket();
-    } catch (err) {
-      console.error("Start timer error:", err);
-    } finally {
-      setTimerLoading(false);
-    }
+    } catch (err) { console.error(err); }
+    finally { setTimerLoading(false); }
   };
 
-  // ── Timer: Pause ──
   const handlePause = async () => {
     setTimerLoading(true);
     try {
-      await api.post(`/tickets/${id}/pause`, {}, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
+      await api.post(`/tickets/${id}/pause`, {}, { headers: { Authorization: `Bearer ${getToken()}` } });
       await fetchTicket();
-    } catch (err) {
-      console.error("Pause timer error:", err);
-    } finally {
-      setTimerLoading(false);
-    }
+    } catch (err) { console.error(err); }
+    finally { setTimerLoading(false); }
   };
 
-  // ── Stop button → opens modal (does NOT call API directly) ──
-  const handleStopClick = () => setShowCompleteModal(true);
+  // Engineer sends signature request to user
+  const handleSendSignatureRequest = async () => {
+    setSignSending(true);
+    try {
+      await api.post(`/tickets/${id}/request-signature`, {}, { headers: { Authorization: `Bearer ${getToken()}` } });
+      await fetchTicket();
+      alert("Signature request sent to the user successfully!");
+    } catch (err) {
+      alert(err?.response?.data?.message || "Failed to send signature request");
+    } finally { setSignSending(false); }
+  };
 
-  // ── Modal confirmed → call API with serviceCharge ──
+  // User submits signature
+  const handleSignatureSubmit = async (signatureData) => {
+    await api.post(`/tickets/${id}/submit-signature`, { signatureData }, { headers: { Authorization: `Bearer ${getToken()}` } });
+    setShowSignModal(false);
+    setSignSuccess(true);
+    await fetchTicket();
+  };
+
+  // Engineer marks complete + generates invoice
   const handleCompleteConfirm = async (serviceCharge) => {
-    await api.post(
-      `/tickets/${id}/stop`,
-      { serviceCharge },
-      { headers: { Authorization: `Bearer ${getToken()}` } }
-    );
+    await api.post(`/tickets/${id}/stop`, { serviceCharge }, { headers: { Authorization: `Bearer ${getToken()}` } });
     setShowCompleteModal(false);
     await fetchTicket();
   };
 
-  // ── Derived state ──
-  const isEngineer = user?.role === "SUPPORT_ENGINEER" || user?.role === "NETWORK_ENGINEER";
-  const isAssigned = ticket?.assignedToId === user?.id;
-  const canTimer   = isEngineer && isAssigned;
-  const isRunning  = !!ticket?.timerStart;
-  const isDone     = ticket?.status === "COMPLETED" || ticket?.status === "CLOSED";
+  // Derived state
+  const isEngineer   = user?.role === "SUPPORT_ENGINEER" || user?.role === "NETWORK_ENGINEER";
+  const isUser       = user?.role === "USER";
+  const isAssigned   = ticket?.assignedToId === user?.id;
+  const isCreator    = ticket?.createdById === user?.id;
+  const canTimer     = isEngineer && isAssigned;
+  const isRunning    = !!ticket?.timerStart;
+  const isDone       = ticket?.status === "COMPLETED" || ticket?.status === "CLOSED";
+  const hasSigned    = ticket?.signed;
+  const sigRequested = ticket?.signatureRequested;
 
-  // ── Helpers ──
+  // Format elapsed time
   const fmtMinutes = (mins) => {
     if (!mins || mins <= 0) return "0m 0s";
-    const totalSeconds = Math.floor(mins * 60);
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
-    const s = totalSeconds % 60;
-    // Show hours only when >= 60 minutes elapsed  ✅ CHANGED
+    const totalSec = Math.floor(mins * 60);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
     if (h > 0) return `${h}h ${m}m ${s}s`;
     return `${m}m ${s}s`;
   };
@@ -354,34 +394,25 @@ export default function TicketDetail() {
     }
   };
 
-  // ── Loading ──
-  if (loading) {
-    return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-gray-500 text-sm">Loading ticket…</p>
-          </div>
+  if (loading) return (
+    <MainLayout>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-gray-500 text-sm">Loading ticket…</p>
         </div>
-      </MainLayout>
-    );
-  }
+      </div>
+    </MainLayout>
+  );
 
-  // ── Not found ──
-  if (!ticket) {
-    return (
-      <MainLayout>
-        <div className="text-center py-20">
-          <p className="text-gray-500">Ticket not found.</p>
-          <button onClick={() => navigate("/tickets")}
-            className="mt-4 text-blue-600 hover:underline text-sm">
-            ← Back to Tickets
-          </button>
-        </div>
-      </MainLayout>
-    );
-  }
+  if (!ticket) return (
+    <MainLayout>
+      <div className="text-center py-20">
+        <p className="text-gray-500">Ticket not found.</p>
+        <button onClick={() => navigate("/tickets")} className="mt-4 text-blue-600 hover:underline text-sm">← Back</button>
+      </div>
+    </MainLayout>
+  );
 
   return (
     <MainLayout>
@@ -389,18 +420,17 @@ export default function TicketDetail() {
 
         {/* Back */}
         <button
-          onClick={() => navigate("/tickets")}
+          onClick={() => isUser ? navigate("/dashboard") : navigate("/tickets")}
           className="flex items-center gap-2 text-gray-500 hover:text-gray-800 mb-6 text-sm font-medium transition"
         >
-          <ArrowLeft size={16} /> Back to Tickets
+          <ArrowLeft size={16} />
+          {isUser ? "Back to Dashboard" : "Back to Tickets"}
         </button>
 
         {/* ── Top card ── */}
         <div className="bg-white rounded-2xl shadow-sm border overflow-hidden mb-6">
           <div className="h-1.5 bg-gradient-to-r from-orange-500 to-orange-400" />
           <div className="p-6">
-
-            {/* Title row */}
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
                 <div className="flex items-center gap-2 mb-2">
@@ -419,7 +449,6 @@ export default function TicketDetail() {
               </span>
             </div>
 
-            {/* Meta grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
               {[
                 { icon: Tag,       label: "Category",   value: ticket.category },
@@ -437,7 +466,6 @@ export default function TicketDetail() {
               ))}
             </div>
 
-            {/* Description */}
             <div className="bg-gray-50 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-2">
                 <FileText className="w-4 h-4 text-gray-400" />
@@ -462,14 +490,54 @@ export default function TicketDetail() {
               <p className="text-xs text-gray-500">{ticket.assignedTo.email}</p>
             </div>
             <div className="ml-auto">
-              <span className="bg-orange-100 text-orange-700 text-xs font-semibold px-3 py-1 rounded-full">
-                In Progress
+              <span className={`text-xs font-semibold px-3 py-1 rounded-full ${statusStyle(ticket.status)}`}>
+                {ticket.status.replace("_", " ")}
               </span>
             </div>
           </div>
         )}
 
-        {/* ── Timer Panel ── */}
+        {/* ── USER: signature request banner + signature pad trigger ── */}
+        {isUser && isCreator && sigRequested && !hasSigned && !isDone && (
+          <div className="bg-orange-50 border border-orange-200 rounded-2xl p-5 mb-6">
+            <div className="flex items-start gap-4">
+              <div className="bg-orange-100 p-3 rounded-xl flex-shrink-0">
+                <PenLine className="text-orange-600 w-6 h-6" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-orange-800 text-lg">Your Signature Required</p>
+                <p className="text-sm text-orange-700 mt-1">
+                  Your ticket has been resolved. Please sign below to confirm the service and generate your invoice.
+                </p>
+                <button
+                  onClick={() => setShowSignModal(true)}
+                  className="mt-3 inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700
+                             text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition shadow-sm"
+                >
+                  <PenLine size={15} /> Open Signature Pad
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── USER: signature already submitted ── */}
+        {isUser && isCreator && hasSigned && (
+          <div className="bg-green-50 border border-green-200 rounded-2xl p-5 mb-6 flex items-center gap-4">
+            <div className="bg-green-100 p-3 rounded-xl">
+              <CheckCircle className="text-green-600 w-6 h-6" />
+            </div>
+            <div>
+              <p className="font-semibold text-green-800">Signature Submitted</p>
+              <p className="text-sm text-green-700">
+                Your signature was recorded on {ticket.signedAt ? new Date(ticket.signedAt).toLocaleString("en-IN") : "—"}.
+                The engineer will generate your invoice shortly.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ── ENGINEER: Timer Panel ── */}
         {canTimer && !isDone && (
           <div className="bg-white rounded-2xl shadow-sm border overflow-hidden mb-6">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
@@ -477,12 +545,9 @@ export default function TicketDetail() {
               <h2 className="font-semibold text-gray-800">Timer</h2>
             </div>
             <div className="p-6">
-
-              {/* Elapsed display */}
               <div className="text-center mb-6">
                 <div className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold mb-3 ${
-                  isRunning ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
-                }`}>
+                  isRunning ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"}`}>
                   <span className={`w-2 h-2 rounded-full ${isRunning ? "bg-green-500 animate-pulse" : "bg-gray-400"}`} />
                   {isRunning ? "Timer Running" : "Timer Paused"}
                 </div>
@@ -492,54 +557,67 @@ export default function TicketDetail() {
                 <p className="text-xs text-gray-400 mt-1">elapsed time</p>
               </div>
 
-              {/* Buttons */}
+              {/* Timer buttons */}
               <div className="flex gap-3 justify-center flex-wrap">
                 {!isRunning ? (
-                  <button
-                    onClick={handleStart}
-                    disabled={timerLoading}
-                    className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white
-                               px-6 py-3 rounded-xl font-semibold text-sm transition
-                               disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {timerLoading
-                      ? <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
-                        </svg>
-                      : <Play size={16} />}
+                  <button onClick={handleStart} disabled={timerLoading}
+                          className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-semibold text-sm transition disabled:opacity-50">
+                    {timerLoading ? <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg> : <Play size={16} />}
                     {ticket.accumulatedTime > 0 ? "Resume Timer" : "Start Timer"}
                   </button>
                 ) : (
-                  <button
-                    onClick={handlePause}
-                    disabled={timerLoading}
-                    className="flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-white
-                               px-6 py-3 rounded-xl font-semibold text-sm transition
-                               disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {timerLoading
-                      ? <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
-                        </svg>
-                      : <Pause size={16} />}
+                  <button onClick={handlePause} disabled={timerLoading}
+                          className="flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-3 rounded-xl font-semibold text-sm transition disabled:opacity-50">
+                    {timerLoading ? <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg> : <Pause size={16} />}
                     Pause Timer
                   </button>
                 )}
 
-                {/* Mark as Completed → opens modal */}
-                <button
-                  onClick={handleStopClick}
-                  disabled={timerLoading}
-                  className="flex items-center gap-2 text-white px-6 py-3 rounded-xl font-semibold text-sm transition
-                             disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={{ background: "linear-gradient(135deg, #ea580c, #c2410c)" }}
-                >
-                  <StopCircle size={16} />
-                  Mark as Completed
-                </button>
+                {/* Signature flow buttons */}
+                {!hasSigned ? (
+                  /* Step 1: Send signature request to user */
+                  <button
+                    onClick={handleSendSignatureRequest}
+                    disabled={signSending || sigRequested}
+                    className="flex items-center gap-2 text-white px-6 py-3 rounded-xl font-semibold text-sm transition disabled:opacity-60"
+                    style={{ background: sigRequested ? "#9CA3AF" : "linear-gradient(135deg,#1D4ED8,#1E40AF)" }}
+                  >
+                    {signSending
+                      ? <><svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>Sending...</>
+                      : sigRequested
+                      ? <><CheckCircle size={16} />Signature Requested</>
+                      : <><Mail size={16} />Send Signature Mail</>}
+                  </button>
+                ) : (
+                  /* Step 2: Signature received — show Mark as Completed */
+                  <button
+                    onClick={() => setShowCompleteModal(true)}
+                    disabled={timerLoading}
+                    className="flex items-center gap-2 text-white px-6 py-3 rounded-xl font-semibold text-sm transition disabled:opacity-50"
+                    style={{ background: "linear-gradient(135deg,#ea580c,#c2410c)" }}
+                  >
+                    <StopCircle size={16} /> Mark as Completed &amp; Generate Invoice
+                  </button>
+                )}
               </div>
+
+              {/* Signature status hint */}
+              {!hasSigned && sigRequested && (
+                <div className="mt-4 text-center">
+                  <span className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 text-xs font-medium px-4 py-2 rounded-full border border-blue-200">
+                    <Clock size={12} className="animate-pulse" />
+                    Waiting for user signature…
+                  </span>
+                </div>
+              )}
+              {hasSigned && (
+                <div className="mt-4 text-center">
+                  <span className="inline-flex items-center gap-2 bg-green-50 text-green-700 text-xs font-medium px-4 py-2 rounded-full border border-green-200">
+                    <CheckCircle size={12} />
+                    User signed on {ticket.signedAt ? new Date(ticket.signedAt).toLocaleString("en-IN") : "—"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -554,9 +632,7 @@ export default function TicketDetail() {
               <p className="font-semibold text-green-800">Ticket {ticket.status}</p>
               <p className="text-sm text-green-700">
                 Total time: <strong>{fmtMinutes(ticket.accumulatedTime || 0)}</strong>
-                {ticket.serviceCharge
-                  ? <> · Invoice amount: <strong>₹{ticket.serviceCharge}</strong></>
-                  : null}
+                {ticket.serviceCharge > 0 && <> · Invoice: <strong>₹{ticket.serviceCharge}</strong></>}
               </p>
             </div>
           </div>
@@ -564,7 +640,7 @@ export default function TicketDetail() {
 
       </div>
 
-      {/* ── Mark Complete Modal (rendered outside scroll container) ── */}
+      {/* ── Modals ── */}
       <MarkCompleteModal
         isOpen={showCompleteModal}
         onClose={() => setShowCompleteModal(false)}
@@ -572,6 +648,12 @@ export default function TicketDetail() {
         ticketTitle={ticket?.title}
       />
 
+      <SignaturePadModal
+        isOpen={showSignModal}
+        onClose={() => setShowSignModal(false)}
+        onSubmit={handleSignatureSubmit}
+        ticketTitle={ticket?.title}
+      />
     </MainLayout>
   );
 }

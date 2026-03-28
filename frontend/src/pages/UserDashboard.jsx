@@ -172,7 +172,7 @@ export default function UserDashboard() {
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {new Date(ticket.createdAt).toLocaleDateString("en-IN")}
                       </td>
-                      {/* <td className="px-6 py-4 text-center">
+                      <td className="px-6 py-4 text-center">
                         <button
                           onClick={() => navigate(`/tickets/${ticket.id}`)}
                           className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800
@@ -180,7 +180,7 @@ export default function UserDashboard() {
                         >
                           <Eye size={15} /> View
                         </button>
-                      </td> */}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

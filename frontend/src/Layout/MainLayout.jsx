@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import { Bell, CheckCheck, Info, Ticket, DollarSign, UserCheck } from "lucide-react";
+import ThemeToggle from "../components/ThemeToggle";
 import API from "../services/api";
 
 const TYPE_ICON = {
@@ -11,6 +13,7 @@ const TYPE_ICON = {
 };
 
 export default function MainLayout({ children }) {
+  const navigate = useNavigate();
   const [notifications, setNotifications]     = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const dropdownRef = useRef(null);
@@ -91,15 +94,17 @@ export default function MainLayout({ children }) {
         {/* Top Navbar */}
         <div className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-end shadow-sm">
 
-          {/* Notification Bell */}
+          {/* Theme toggle + Notification Bell */}
+          <div className="flex items-center gap-3">
+          <ThemeToggle />
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition"
+              className="notif-bell relative p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition"
             >
               <Bell size={22} />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 bg-red-500 text-white text-[10px] font-bold
+                <span className="badge-pulse absolute top-1 right-1 bg-red-500 text-white text-[10px] font-bold
                                  rounded-full w-4 h-4 flex items-center justify-center leading-none">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
@@ -108,7 +113,7 @@ export default function MainLayout({ children }) {
 
             {/* Dropdown */}
             {showNotifications && (
-              <div className="absolute right-0 mt-2 w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
+              <div className="dropdown-enter absolute right-0 mt-2 w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
 
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
@@ -144,9 +149,17 @@ export default function MainLayout({ children }) {
                       return (
                         <div
                           key={n.id}
-                          onClick={() => !n.isRead && handleMarkAsRead(n.id)}
+                          onClick={async () => {
+                            if (!n.isRead) await handleMarkAsRead(n.id);
+                            if (n.link) {
+                              setShowNotifications(false);
+                              navigate(n.link);
+                            }
+                          }}
                           className={`flex gap-3 px-5 py-4 transition
-                            ${!n.isRead
+                            ${n.link
+                              ? "cursor-pointer hover:bg-orange-50"
+                              : !n.isRead
                               ? "bg-blue-50/60 hover:bg-blue-50 cursor-pointer"
                               : "hover:bg-gray-50 cursor-default"
                             }`}
@@ -192,10 +205,11 @@ export default function MainLayout({ children }) {
               </div>
             )}
           </div>
+          </div>  {/* end flex items-center gap-3 */}
         </div>
 
         {/* Page content */}
-        <div className="flex-1 p-8 overflow-y-auto">{children}</div>
+        <div className="flex-1 p-8 overflow-y-auto"><div className="page-wrapper">{children}</div></div>
       </div>
     </div>
   );

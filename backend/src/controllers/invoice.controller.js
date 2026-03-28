@@ -36,24 +36,28 @@ export const getInvoices = async (req, res) => {
       },
     });
 
-    // Attach pdfUrl via raw query (handles case where Prisma client is stale)
+    // Attach pdfBase64 existence flag via raw SQL (avoid sending full base64 in list — too heavy)
     const ids = invoices.map((i) => i.id);
     let pdfMap = {};
     if (ids.length > 0) {
       try {
-        const rows = await prisma.$queryRaw`
-          SELECT id, "pdfUrl" FROM "Invoice" WHERE id = ANY(${ids}::int[])
-        `;
-        rows.forEach((r) => { pdfMap[r.id] = r.pdfUrl; });
+        const rows = await prisma.$queryRawUnsafe(
+          `SELECT id,
+                  CASE WHEN "pdfBase64" IS NOT NULL THEN TRUE ELSE FALSE END as "hasPdf",
+                  "pdfUrl"
+           FROM "Invoice" WHERE id = ANY($1::int[])`, ids
+        );
+        rows.forEach((r) => { pdfMap[r.id] = { hasPdf: r.hasPdf, pdfUrl: r.pdfUrl }; });
       } catch (e) {
-        console.warn("pdfUrl column not yet in DB — run migration SQL");
+        console.warn("PDF columns not yet in DB — run migration_v2.sql");
       }
     }
 
-    // Merge pdfUrl into each invoice
+    // Merge into invoices — send hasPdf flag (not raw base64 for list view)
     const result = invoices.map((inv) => ({
       ...inv,
-      pdfUrl: pdfMap[inv.id] ?? safePdfUrl(inv) ?? null,
+      pdfBase64: pdfMap[inv.id]?.hasPdf ? "EXISTS" : null,  // frontend checks truthy only
+      pdfUrl:    pdfMap[inv.id]?.pdfUrl ?? null,
     }));
 
     res.json(result);
@@ -318,5 +322,44 @@ export const getInvoicesByTicket = async (req, res) => {
   } catch (err) {
     console.error(" Error fetching invoices by ticket:", err);
     res.status(500).json({ message: "Failed to fetch invoices: " + err.message });
+  }
+};
+
+/* ================= DOWNLOAD INVOICE PDF (from DB base64) ================= */
+export const downloadInvoicePDF = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = req.user;
+
+    // Fetch pdfBase64 via raw SQL
+    const rows = await prisma.$queryRawUnsafe(
+      `SELECT i.id, i."pdfBase64", i."ticketId",
+              t."createdById", t."assignedToId"
+       FROM "Invoice" i JOIN "Ticket" t ON t.id = i."ticketId"
+       WHERE i.id = $1`, Number(id)
+    );
+
+    if (!rows.length) return res.status(404).json({ message: "Invoice not found" });
+    const row = rows[0];
+
+    // Access control
+    if (user.role === "USER" && row.createdById !== user.id)
+      return res.status(403).json({ message: "Access denied" });
+    if ((user.role === "SUPPORT_ENGINEER" || user.role === "NETWORK_ENGINEER") && row.assignedToId !== user.id)
+      return res.status(403).json({ message: "Access denied" });
+
+    if (!row.pdfBase64)
+      return res.status(404).json({ message: "PDF not yet generated for this invoice" });
+
+    const pdfBuffer = Buffer.from(row.pdfBase64, "base64");
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="invoice_${id}.pdf"`,
+      "Content-Length": pdfBuffer.length,
+    });
+    res.send(pdfBuffer);
+  } catch (err) {
+    console.error(" Error downloading invoice PDF:", err);
+    res.status(500).json({ message: "Failed to download PDF: " + err.message });
   }
 };

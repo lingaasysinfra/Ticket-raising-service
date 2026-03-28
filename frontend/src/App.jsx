@@ -13,6 +13,8 @@ import Invoices from "./pages/Invoices";
 import Settings from "./pages/Settings";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
+import "./theme.css";
+import { ThemeProvider } from "./context/ThemeContext";
 
 export default function App() {
   return (

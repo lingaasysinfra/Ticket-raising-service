@@ -6,6 +6,7 @@ import {
   updateInvoice,
   getInvoicesByTicket,
   regenerateInvoicePDF,
+  downloadInvoicePDF,
 } from "../controllers/invoice.controller.js";
 import { authenticate, authorize } from "../middlewares/auth.middleware.js";
 
@@ -28,5 +29,8 @@ router.put("/:id", authenticate, authorize("SUPERADMIN", "MANAGER"), updateInvoi
 
 // Regenerate PDF for an existing invoice (all authenticated users can trigger for their own invoices)
 router.post("/:id/regenerate-pdf", authenticate, regenerateInvoicePDF);
+
+// Download PDF from DB (base64 stored, no file system needed)
+router.get("/:id/download-pdf", authenticate, downloadInvoicePDF);
 
 export default router;

@@ -8,11 +8,22 @@ export const getNotifications = async (req, res) => {
     const notifications = await prisma.notification.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
-      take: 50, // limit to latest 50
+      take: 50,
     });
 
-    const unreadCount = notifications.filter((n) => !n.isRead).length;
+    // Attach link via raw SQL (column added via migration)
+    if (notifications.length > 0) {
+      try {
+        const ids = notifications.map((n) => n.id);
+        const rows = await prisma.$queryRawUnsafe(
+          `SELECT id, "link" FROM "Notification" WHERE id = ANY($1::int[])`, ids
+        );
+        const linkMap = Object.fromEntries(rows.map((r) => [r.id, r.link]));
+        notifications.forEach((n) => { n.link = linkMap[n.id] || null; });
+      } catch (e) { /* link column may not exist yet */ }
+    }
 
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
     res.json({ notifications, unreadCount });
   } catch (err) {
     console.error(" Error fetching notifications:", err);
@@ -85,13 +96,14 @@ export const deleteNotification = async (req, res) => {
 };
 
 /* ================= CREATE NOTIFICATION (internal helper) ================= */
-export const createNotification = async (userId, title, message, type = "info") => {
+export const createNotification = async (userId, title, message, type = "info", link = null) => {
   try {
     if (!userId || !title || !message) {
       console.warn(" createNotification called with missing params:", { userId, title, message });
       return null;
     }
 
+    // Build data object — link stored via raw SQL since column added via migration
     const notification = await prisma.notification.create({
       data: {
         userId: Number(userId),
@@ -102,7 +114,17 @@ export const createNotification = async (userId, title, message, type = "info") 
       },
     });
 
-    console.log(`🔔 Notification created for user ${userId}: "${title}"`);
+    // Store link via raw SQL (column added via migration, may not be in Prisma client)
+    if (link) {
+      try {
+        await prisma.$executeRawUnsafe(
+          `UPDATE "Notification" SET "link" = $1 WHERE id = $2`,
+          link, notification.id
+        );
+      } catch (e) { /* link column may not exist yet — run migration_v2.sql */ }
+    }
+
+    console.log(` Notification created for user ${userId}: "${title}"`);
     return notification;
   } catch (err) {
     console.error(" Error creating notification:", err);
