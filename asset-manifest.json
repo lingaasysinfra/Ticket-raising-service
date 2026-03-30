@@ -1,0 +1,14 @@
+{
+  "files": {
+    "main.css": "/static/css/main.2b935b46.css",
+    "main.js": "/static/js/main.2aaea93b.js",
+    "static/media/lingaasys-logo.png": "/static/media/lingaasys-logo.e287714d6fa6654b72b2.png",
+    "index.html": "/index.html",
+    "main.2b935b46.css.map": "/static/css/main.2b935b46.css.map",
+    "main.2aaea93b.js.map": "/static/js/main.2aaea93b.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.2b935b46.css",
+    "static/js/main.2aaea93b.js"
+  ]
+}
